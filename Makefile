@@ -33,3 +33,10 @@ test-gui: test-rofi test-dmenu test-fzf
 lint:
 	@echo '>> Linting code'
 	@ruff check .
+
+ci:
+	uv sync --locked --all-groups
+	uv run --locked prek run --fail-fast --show-diff-on-failure --no-progress
+	uv run --locked pytest
+	uv build
+	git diff --exit-code

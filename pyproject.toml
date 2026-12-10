@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 name = "pyselector"
 description = "pyselector is a Python wrapper for the rofi, dmenu, fzf application, which provides a simple and efficient way to display a list of items for user selection."
 readme = "README.md"
-version = "0.0.43"
+version = "0.0.45"
 keywords = ["cli", "dmenu", "fzf", "menu", "rofi", "utility"]
 license = "MIT"
 license-files = ["LICENSE.txt"]
@@ -15,6 +15,14 @@ requires-python = ">=3.11"
 dependencies = [
     "pillow>=12.3.0",
     "python-xlib==0.33",
+]
+
+[dependency-groups]
+dev = [
+  "coverage",
+  "pytest",
+  "ruff",
+  "ty",
 ]
 
 [project.urls]
