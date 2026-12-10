@@ -1,6 +1,7 @@
 # fzf.py
 from __future__ import annotations
 
+import contextlib
 import logging
 import shlex
 import subprocess
@@ -16,6 +17,7 @@ from pyselector import constants
 from pyselector import helpers
 from pyselector.constants import UserCancel
 from pyselector.interfaces import Arg
+from pyselector.key_manager import KeybindError
 from pyselector.key_manager import KeyManager
 
 if TYPE_CHECKING:
@@ -36,6 +38,10 @@ SUPPORTED_ARGS: dict[str, Arg] = {
     ),
     'input': Arg('--print-query', 'Print query as the first line', bool),
 }
+
+
+class FzfError(Exception):
+    pass
 
 
 class Fzf:
@@ -144,7 +150,7 @@ class Fzf:
             args.append('--no-preview')
 
         if 'height' in kwargs:
-            args.extend(shlex.split(shlex.quote(f"--height={kwargs.pop('height')}")))
+            args.extend(shlex.split(shlex.quote(f'--height={kwargs.pop("height")}')))
 
         if multi_select:
             args.append('--multi')
@@ -197,85 +203,64 @@ class Fzf:
                 break
         return selected, retcode
 
-    def this_prompt_works(
-        self,
-        items: list[Any] | tuple[Any] | None = None,
-        case_sensitive: bool = False,
-        multi_select: bool = False,
-        prompt: str = constants.PROMPT,
-        preprocessor: Callable[..., Any] = str,
-        **kwargs,
-    ) -> PromptReturn:
-        """
-        EXIT STATUS
-            0      Normal exit
-            1      No match
-            2      Error
-            130    Interrupted with CTRL-C or ESC
-        """
-        helpers.check_type(items)
-
-        if not items:
-            items = []
-
-        args = self._build_args(case_sensitive, multi_select, prompt, **kwargs)
-        selected, code = self.fzfrun(args, items, preprocessor)
-
-        if code == FZF_INTERRUPTED_CODE:
-            return None, 1
-
-        if not selected:
-            return selected, code
-
-        result: Any = None
-
-        for item in items:
-            if helpers.remove_ansi_codes(preprocessor(item)) == selected:
-                result = item
-                break
-
-        if not result:
-            log.warning('result is empty')
-            return selected, 1
-
-        return result, code
-
     def select(
         self,
         items: Iterable[T],
         case_sensitive: bool = False,
         multi_select: bool = False,
         prompt: str = constants.PROMPT,
-        preprocessor: Callable[..., Any] = str,
+        preprocessor: Callable[[T], Any] = str,
         **kwargs,
     ) -> PromptReturn:
-        # FIX: Split me...
-        encoding = sys.getdefaultencoding()
         args = self._build_args(case_sensitive, multi_select, prompt, **kwargs)
-        proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=None)
-        helpers.write_items_to_stdin(proc.stdin, items, encoding, preprocessor)
-        if proc.stdin is not None:
-            proc.stdin.close()
-
-        output = helpers.read_output_from_stdout(proc.stdout, encoding)
-        retcode = proc.wait()
-        log.warning("output: '%s', retcode: '%s'", output, retcode)
+        lines, lookup = self._prepare(items, preprocessor)
+        output, retcode = self._run(args, lines)
 
         if not output or retcode in (UserCancel(1), FZF_INTERRUPTED_CODE):
             return None, UserCancel(1)
 
-        keybind_and_selected = 2
-        if len(output) == keybind_and_selected:
-            keybind, selected = output
-        else:
-            keybind, selected = '', output[0]
+        has_expect = any(arg.startswith('--expect') for arg in args)
+        keybind = output.pop(0) if has_expect else ''
 
-        retcode = self.keybind.get_by_bind(keybind).code if keybind != '' else retcode
+        selected = [lookup[helpers.remove_ansi_codes(line)] for line in output]
+        if not selected:
+            return None, UserCancel(1)
+
+        result = selected if multi_select else selected[0]
+        return result, self._resolve_code(keybind, retcode)
+
+    def _prepare(self, items: Iterable[T], preprocessor: Callable[[T], Any]) -> tuple[list[str], dict[str, T]]:
+        lines: list[str] = []
+        lookup: dict[str, T] = {}
         for item in items:
-            if helpers.remove_ansi_codes(preprocessor(item)) == selected:
-                selected = item
-                break
-        return selected, retcode
+            line = str(preprocessor(item))
+            lines.append(line)
+            lookup.setdefault(helpers.remove_ansi_codes(line), item)
+        return lines, lookup
+
+    def _run(self, args: list[str], lines: list[str]) -> tuple[list[str], int]:
+        encoding = sys.getdefaultencoding()
+        proc = subprocess.run(
+            args,
+            input='\n'.join(lines).encode(encoding),
+            stdout=subprocess.PIPE,
+            check=False,
+        )
+        log.debug('fzf output=%r retcode=%s', proc.stdout, proc.returncode)
+
+        if proc.returncode not in (0, 1, FZF_INTERRUPTED_CODE):
+            err = f'fzf failed with exit code {proc.returncode}'
+            raise FzfError(err)
+
+        text = proc.stdout.decode(encoding).removesuffix('\n')
+        output = text.split('\n') if text else []
+        return output, proc.returncode
+
+    def _resolve_code(self, keybind: str, default: int) -> int:
+        if keybind:
+            with contextlib.suppress(KeybindError):
+                return self.keybind.get_by_bind(keybind).code
+        return default
 
     def input(self, prompt: str = constants.PROMPT, **kwargs) -> str | None:
         args = self._build_args(prompt=prompt, input=True, **kwargs)
