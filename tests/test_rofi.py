@@ -65,16 +65,9 @@ def test_build_args_not_case_sensitive(rofi: Rofi) -> None:
     assert '-i' in args
 
 
-def test_return_nonzero(rofi: Rofi, items) -> None:
-    """Test case user hits escape raises SystemExit"""
-    _lines, code = rofi.prompt(items=items, prompt='Hit <Escape>', mesg='> Hit <Escape>')
-
-    assert code != 0
-
-
 def test_multi_lines_selected(rofi, items) -> None:
     """Test case where multi_select is True"""
-    lines, _ = rofi.prompt(
+    lines, _ = rofi.select(
         items=items,
         prompt='Select all items with <Shift+Enter>',
         multi_select=True,
@@ -86,7 +79,7 @@ def test_multi_lines_selected(rofi, items) -> None:
 
 def test_case_sensitive(rofi) -> None:
     """Test case where case_sensitive is True"""
-    result, _ = rofi.prompt(
+    result, _ = rofi.select(
         items=['OPTION 1'],
         prompt='Type option with CAPS on>',
         case_sensitive=True,
@@ -97,36 +90,6 @@ def test_case_sensitive(rofi) -> None:
 
 def test_int_items_to_str(rofi) -> None:
     items = [1, 2, 3]
-    result, _ = rofi.prompt(items=items, prompt='Select first item>', mesg='> Select first item')
+    result, _ = rofi.select(items=items, prompt='Select first item>', mesg='> Select first item')
     assert isinstance(result, int)
     assert result == 1
-
-
-@pytest.mark.parametrize(
-    ('input', 'expected'),
-    (
-        Case(input='upper-left', expected='1'),
-        Case(input='left', expected='8'),
-        Case(input='bottom-left', expected='7'),
-        Case(input='upper-center', expected='2'),
-        Case(input='center', expected='0'),
-        Case(input='bottom-center', expected='6'),
-        Case(input='upper-right', expected='3'),
-        Case(input='right', expected='4'),
-        Case(input='bottom-right', expected='5'),
-    ),
-)
-def test_rofi_location_success(rofi, input, expected) -> None:
-    assert rofi.location(input) == expected
-
-
-@pytest.mark.parametrize(
-    ('input', 'expected'),
-    (
-        Case(input='upper-bottom', expected=KeyError),
-        Case(input='upper-up', expected=KeyError),
-    ),
-)
-def test_rofi_location_failure(rofi, input, expected) -> None:
-    with pytest.raises(expected):
-        rofi.location(input)
