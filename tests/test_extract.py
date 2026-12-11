@@ -2,7 +2,6 @@
 
 from typing import Any
 from typing import NamedTuple
-from typing import Union
 
 import pytest
 
@@ -15,7 +14,7 @@ class Case(NamedTuple):
     name: str
     input: list[Any]
     selected: str
-    expected: Union[Any, int, list[Any], list[int]]
+    expected: Any | int | list[Any] | list[int]
 
 
 @pytest.mark.parametrize(

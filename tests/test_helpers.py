@@ -1,11 +1,9 @@
 # test_helpers.py
 
 import shutil
+from collections.abc import Iterable
 from typing import Any
-from typing import Iterable
 from typing import NamedTuple
-from typing import Type
-from typing import Union
 
 import pytest
 
@@ -14,8 +12,8 @@ from pyselector.exc import ExecutableNotFoundError
 
 
 class Case(NamedTuple):
-    input: Union[str, Iterable[Any]]
-    expected: Union[str, int, Type[ExecutableNotFoundError], None]
+    input: str | Iterable[Any]
+    expected: str | int | type[ExecutableNotFoundError] | None
 
 
 def test_check_command_success() -> None:
