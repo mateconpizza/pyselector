@@ -265,7 +265,7 @@ wheels = [
 
 [[package]]
 name = "pyselector"
-version = "0.0.45"
+version = "0.0.46"
 source = { editable = "." }
 dependencies = [
     { name = "pillow" },
