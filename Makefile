@@ -1,42 +1,57 @@
-# pyselector
-# See LICENSE file for copyright and license details.
+UV ?= uv
+UV_RUN = $(UV) run --locked
 
-PYTEST = pytest -v -ra -q
+SRC = src/pyselector
+TESTS = tests
 
-.PHONY: all lint test test-gui test-fzf test-dmenu test-rofi
+.PHONY: sync test test-fast coverage coverage-html lint format format-check typecheck check build ci clean
 
-all: test
+# Dependencies
+sync:
+	$(UV) sync --locked --all-groups
 
-test: lint
-	@echo '>> Testing'
-	$(PYTEST) --ignore=tests/test_fzf.py --ignore=tests/test_dmenu.py --ignore=tests/test_rofi.py
-	@echo
+# Tests
+test:
+	$(UV_RUN) pytest $(TESTS)
 
-test-fzf: lint
-	@echo '>> Testing fzf'
-	$(PYTEST) tests/test_fzf.py
-	@echo
+test-fast:
+	$(UV_RUN) pytest -q $(TESTS)
 
-test-dmenu: lint
-	@echo '>> Testing dmenu'
-	$(PYTEST) tests/test_dmenu.py
-	@echo
+# Coverage
+coverage:
+	$(UV_RUN) pytest $(TESTS) --cov=pyselector --cov-branch --cov-report=term-missing
 
-test-rofi: lint
-	@echo '>> Testing rofi'
-	$(PYTEST) tests/test_rofi.py
-	@echo
+coverage-html:
+	$(UV_RUN) pytest $(TESTS) --cov=pyselector --cov-branch --cov-report=term-missing --cov-report=html
 
-test-gui: test-rofi test-dmenu test-fzf
-	@echo
-
+# Code quality
 lint:
-	@echo '>> Linting code'
-	@ruff check .
+	$(UV_RUN) ruff check $(SRC) $(TESTS)
 
-ci:
+format:
+	$(UV_RUN) ruff format $(SRC) $(TESTS)
+
+format-check:
+	$(UV_RUN) ruff format --check $(SRC) $(TESTS)
+
+typecheck:
+	$(UV_RUN) ty check $(SRC) $(TESTS)
+
+# Run all checks
+check: lint format-check typecheck test
+
+# Build distributions
+build:
+	$(UV) build
+
+# CI
+ci: sync lint format-check typecheck coverage build
 	uv sync --locked --all-groups
 	uv run --locked prek run --fail-fast --show-diff-on-failure --no-progress
 	uv run --locked pytest
 	uv build
 	git diff --exit-code
+
+# Cleanup
+clean:
+	rm -rf .coverage htmlcov .pytest_cache .ruff_cache build dist

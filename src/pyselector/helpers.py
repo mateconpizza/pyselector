@@ -7,15 +7,14 @@ import re
 import shutil
 import subprocess
 import warnings
+from collections.abc import Callable
+from collections.abc import Iterable
+from collections.abc import Sequence
 from functools import wraps
 from typing import IO
 from typing import Any
-from typing import Callable
-from typing import Iterable
-from typing import Sequence
 from typing import TypeVar
 
-from pyselector.constants import UserCancel
 from pyselector.exc import ExecutableNotFoundError
 
 logger = logging.getLogger(__name__)
@@ -48,7 +47,8 @@ def run(
 ) -> tuple[str | None, int]:
     logger.debug('executing: %s', args)
 
-    with subprocess.Popen(
+    # args is a list and no shell is used; items go through stdin, not args
+    with subprocess.Popen(  # noqa: S603
         args,
         stdout=subprocess.PIPE,
         stdin=subprocess.PIPE,
@@ -61,11 +61,7 @@ def run(
     if not selected:
         return None, return_code
 
-    selected = selected.rstrip('\n')
-    if return_code == UserCancel(1):
-        return selected, return_code
-
-    return selected, return_code
+    return selected.rstrip('\n'), return_code
 
 
 def remove_ansi_codes(text: str) -> str:
