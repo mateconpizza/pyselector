@@ -1,95 +1,180 @@
-# test_rofi.py
-
-from typing import NamedTuple
-from typing import Type
-from typing import Union
+import logging
+from unittest.mock import Mock
 
 import pytest
 
+from pyselector import helpers
+from pyselector.constants import PROMPT
+from pyselector.constants import UserCancel
 from pyselector.menus.rofi import Rofi
 
 
-class Case(NamedTuple):
-    input: str
-    expected: Union[str, Type[Exception]]
+@pytest.fixture
+def runner() -> Mock:
+    return Mock(return_value=(None, 1))
 
 
 @pytest.fixture
-def rofi() -> Rofi:
-    return Rofi()
+def rofi(monkeypatch: pytest.MonkeyPatch, runner: Mock) -> Rofi:
+    monkeypatch.setattr(helpers, 'check_command', lambda *_: 'rofi')
+    return Rofi(runner=runner)
 
 
-@pytest.fixture
-def items() -> list[str]:
-    return ['Option 1', 'Option 2', 'Option 3']
+def test_select(rofi: Rofi, runner: Mock) -> None:
+    runner.return_value = ('1', 0)
+
+    selected, code = rofi.select(['alpha', 'beta', 'gamma'])
+
+    assert selected == 'beta'
+    assert code == 0
+
+    args, items, preprocessor = runner.call_args.args
+
+    assert items == ['alpha', 'beta', 'gamma']
+    assert preprocessor is str
+    assert args[-2:] == ['-format', 'i']
 
 
-def test_build_args(rofi) -> None:
-    alt_r = rofi.keybind.add(
-        bind='alt-r',
-        description='Testing add keybind',
-        action=lambda: None,
-    )
-    args = rofi._build_args(
-        case_sensitive=True,
+def test_select_multi(rofi: Rofi, runner: Mock) -> None:
+    runner.return_value = ('0\n2', 0)
+
+    selected, code = rofi.select(
+        ['alpha', 'beta', 'gamma'],
         multi_select=True,
-        prompt='test>',
-        lines=5,
-        theme='default',
-        mesg='Testing...',
-        filter='Testing...',
-        location='upper-right',
-        width='60%',
-        height='50%',
     )
 
-    assert isinstance(args, list)
+    assert selected == ['alpha', 'gamma']
+    assert code == 0
+
+
+def test_select_cancelled(rofi: Rofi, runner: Mock) -> None:
+    runner.return_value = ('', 1)
+
+    selected, code = rofi.select(['alpha', 'beta'])
+
+    assert selected is None
+    assert code == UserCancel(1)
+
+
+def test_select_invalid_index(rofi: Rofi, runner: Mock) -> None:
+    runner.return_value = ('-1', 0)
+
+    selected, code = rofi.select(['alpha', 'beta'])
+
+    assert selected == '-1'
+    assert code == UserCancel(1)
+
+
+@pytest.mark.parametrize(
+    ('response', 'expected'),
+    [
+        ('0', True),
+        ('1', False),
+        ('', False),
+    ],
+)
+def test_confirm(
+    rofi: Rofi,
+    runner: Mock,
+    response: str,
+    expected: bool,
+) -> None:
+    runner.return_value = (response, 0 if response else 1)
+
+    result = rofi.confirm('Continue?')
+
+    assert result is expected
+
+
+def test_build_args_defaults(rofi: Rofi) -> None:
+    args = rofi._build_args()
+
+    assert args == [
+        'rofi',
+        '-dmenu',
+        '-sync',
+        '-p',
+        PROMPT,
+        '-l',
+        '10',
+        '-i',
+        '-theme-str',
+        'textbox { markup: false;}',
+    ]
+
+
+def test_build_args_case_sensitive(rofi: Rofi) -> None:
+    args = rofi._build_args(case_sensitive=True)
+
     assert '-case-sensitive' in args
+    assert '-i' not in args
+
+
+def test_build_args_multi_select(rofi: Rofi) -> None:
+    args = rofi._build_args(multi_select=True)
+
     assert '-multi-select' in args
-    assert '-p' in args
-    assert '-l' in args
-    assert '-theme' in args
-    assert '-mesg' in args
-    assert '-filter' in args
-    assert f'-kb-custom-{alt_r.id}' in args
-    assert '-location' in args
-    assert '-theme-str' in args
 
 
-def test_build_args_not_case_sensitive(rofi: Rofi) -> None:
+def test_build_args_options(rofi: Rofi) -> None:
     args = rofi._build_args(
-        case_sensitive=False,
-        multi_select=True,
-        prompt='test>',
-    )
-    assert '-i' in args
-
-
-def test_multi_lines_selected(rofi, items) -> None:
-    """Test case where multi_select is True"""
-    lines, _ = rofi.select(
-        items=items,
-        prompt='Select all items with <Shift+Enter>',
-        multi_select=True,
-        mesg='> Select all items with <Shift+Enter>',
-    )
-    assert isinstance(lines, list)
-    assert len(lines) == 3
-
-
-def test_case_sensitive(rofi) -> None:
-    """Test case where case_sensitive is True"""
-    result, _ = rofi.select(
-        items=['OPTION 1'],
-        prompt='Type option with CAPS on>',
         case_sensitive=True,
-        mesg='> Type option with CAPS on',
+        multi_select=True,
+        prompt='Search> ',
+        lines=5,
+        theme='/tmp/custom.rasi',  # noqa: S108
+        markup=True,
+        filter='zelda',
+        location='bottom-right',
+        width='80%',
+        height='60%',
+        mesg='Choose a game',
+        title_markup=True,
     )
-    assert result == 'OPTION 1'
+
+    assert args == [
+        'rofi',
+        '-dmenu',
+        '-sync',
+        '-p',
+        'Search> ',
+        '-l',
+        '5',
+        '-theme',
+        '/tmp/custom.rasi',  # noqa: S108
+        '-markup-rows',
+        '-filter',
+        'zelda',
+        '-location',
+        '5',
+        '-multi-select',
+        '-case-sensitive',
+        '-theme-str',
+        'window {width: 80%; height: 60%;}',
+        '-mesg',
+        'Choose a game',
+        '-theme-str',
+        'textbox { markup: true;}',
+    ]
 
 
-def test_int_items_to_str(rofi) -> None:
-    items = [1, 2, 3]
-    result, _ = rofi.select(items=items, prompt='Select first item>', mesg='> Select first item')
-    assert isinstance(result, int)
-    assert result == 1
+def test_build_args_message_multiline(rofi: Rofi) -> None:
+    args = rofi._build_args(mesg='First line\nSecond line')
+
+    assert args[args.index('-mesg') + 1] == 'First line\nSecond line'
+
+
+def test_build_args_unsupported(
+    rofi: Rofi,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.DEBUG):
+        args = rofi._build_args(unknown='value')
+
+    assert "'unknown=value' not supported in 'rofi'" in caplog.text
+    assert args[:3] == ['rofi', '-dmenu', '-sync']
+
+
+def test_build_args_invalid_location(rofi: Rofi) -> None:
+    with pytest.raises(KeyError):
+        rofi._build_args(location='invalid')

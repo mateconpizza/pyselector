@@ -6,11 +6,11 @@ import logging
 import shlex
 import subprocess
 import sys
+from collections.abc import Callable
+from collections.abc import Iterable
+from collections.abc import Sequence
 from typing import TYPE_CHECKING
 from typing import Any
-from typing import Callable
-from typing import Iterable
-from typing import Sequence
 from typing import TypeVar
 
 from pyselector import constants
@@ -26,6 +26,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 T = TypeVar('T')
+INDEX_SEP = '\t'
 FZF_INTERRUPTED_CODE = 130
 FZF_RETURN_CODE_START = 10
 SUPPORTED_ARGS: dict[str, Arg] = {
@@ -39,17 +40,20 @@ SUPPORTED_ARGS: dict[str, Arg] = {
     'input': Arg('--print-query', 'Print query as the first line', bool),
 }
 
+ProcessRunner = Callable[..., subprocess.CompletedProcess[bytes]]
+
 
 class FzfError(Exception):
     pass
 
 
 class Fzf:
-    def __init__(self) -> None:
+    def __init__(self, runner: ProcessRunner | None = None) -> None:
         self.name = 'fzf'
         self.url = constants.HOMEPAGE_FZF
         self.keybind = KeyManager()
         self.keybind.code_count = FZF_RETURN_CODE_START
+        self._runner = runner if runner is not None else subprocess.run
 
     @property
     def command(self) -> str:
@@ -102,35 +106,6 @@ class Fzf:
 
         return selected, keycode
 
-    def fzfrun(
-        self,
-        args: list[str],
-        items: Sequence[T],
-        preprocessor: Callable[..., Any],
-    ) -> tuple[str | None, int]:
-        log.debug('executing: %s', args)
-
-        with subprocess.Popen(
-            args,
-            stdout=subprocess.PIPE,
-            stdin=subprocess.PIPE,
-            text=True,
-        ) as proc:
-            input_items = '\n'.join(map(preprocessor, items))
-            selected, _ = proc.communicate(input=input_items)
-            return_code = proc.wait()
-
-        if not selected:
-            return None, return_code
-
-        selected, return_code = self._check_keybind_pressed(selected, return_code)
-
-        selected = selected.strip()
-        if return_code == UserCancel(1):
-            return selected, return_code
-
-        return selected, return_code
-
     def _build_args(
         self,
         case_sensitive: bool = False,
@@ -158,50 +133,19 @@ class Fzf:
         args.extend(self._build_mesg(kwargs))
         args.extend(self._build_keybinds())
 
+        input_mode = kwargs.pop('input', False)
+        if input_mode:
+            args.append('--print-query')
+
         for arg, value in kwargs.items():
             log.debug("'%s=%s' not supported", arg, value)
 
         if kwargs.pop('input', False):
             args.append('--print-query')
 
+        args.extend(['--delimiter', '\t', '--with-nth', '2..'])
+
         return args
-
-    @helpers.deprecated("method will be deprecated. use 'select' method")
-    def prompt(
-        self,
-        items: Iterable[T],
-        case_sensitive: bool = False,
-        multi_select: bool = False,
-        prompt: str = constants.PROMPT,
-        preprocessor: Callable[..., Any] = str,
-        **kwargs,
-    ) -> PromptReturn:
-        encoding = sys.getdefaultencoding()
-        args = self._build_args(case_sensitive, multi_select, prompt, **kwargs)
-        proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=None)
-        helpers.write_items_to_stdin(proc.stdin, items, encoding, preprocessor)
-        if proc.stdin is not None:
-            proc.stdin.close()
-
-        output = helpers.read_output_from_stdout(proc.stdout, encoding)
-        retcode = proc.wait()
-        log.warning("output: '%s', retcode: '%s'", output, retcode)
-
-        if not output or retcode in (UserCancel(1), FZF_INTERRUPTED_CODE):
-            return None, UserCancel(1)
-
-        keybind_and_selected = 2
-        if len(output) == keybind_and_selected:
-            keybind, selected = output
-        else:
-            keybind, selected = '', output[0]
-
-        retcode = self.keybind.get_by_bind(keybind).code if keybind != '' else retcode
-        for item in items:
-            if helpers.remove_ansi_codes(preprocessor(item)) == selected:
-                selected = item
-                break
-        return selected, retcode
 
     def select(
         self,
@@ -222,25 +166,29 @@ class Fzf:
         has_expect = any(arg.startswith('--expect') for arg in args)
         keybind = output.pop(0) if has_expect else ''
 
-        selected = [lookup[helpers.remove_ansi_codes(line)] for line in output]
+        selected: list[T] = []
+        for line in output:
+            idx = int(line.split(INDEX_SEP, 1)[0])
+            selected.append(lookup[idx])
         if not selected:
             return None, UserCancel(1)
 
         result = selected if multi_select else selected[0]
         return result, self._resolve_code(keybind, retcode)
 
-    def _prepare(self, items: Iterable[T], preprocessor: Callable[[T], Any]) -> tuple[list[str], dict[str, T]]:
+    def _prepare(self, items: Iterable[T], preprocessor: Callable[[T], Any]) -> tuple[list[str], dict[int, T]]:
         lines: list[str] = []
-        lookup: dict[str, T] = {}
-        for item in items:
+        lookup: dict[int, T] = {}
+        for idx, item in enumerate(items):
             line = str(preprocessor(item))
-            lines.append(line)
-            lookup.setdefault(helpers.remove_ansi_codes(line), item)
+            # index first, then a tab, then the visible text
+            lines.append(f'{idx}{INDEX_SEP}{line}')
+            lookup[idx] = item
         return lines, lookup
 
     def _run(self, args: list[str], lines: list[str]) -> tuple[list[str], int]:
         encoding = sys.getdefaultencoding()
-        proc = subprocess.run(
+        proc = self._runner(
             args,
             input='\n'.join(lines).encode(encoding),
             stdout=subprocess.PIPE,
@@ -271,7 +219,7 @@ class Fzf:
         self,
         question: str,
         options: Sequence[str] = ('Yes', 'No'),
-        confirm_opts: Sequence[str] = ('Yes'),
+        confirm_opts: Sequence[str] = ('Yes',),
         **kwargs,
     ) -> bool:
         selected, _ = self.select(items=options, prompt=question, **kwargs)

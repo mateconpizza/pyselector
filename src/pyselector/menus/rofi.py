@@ -5,8 +5,6 @@ import logging
 import shlex
 from typing import TYPE_CHECKING
 from typing import Any
-from typing import Callable
-from typing import Sequence
 from typing import TypeVar
 
 from pyselector import constants
@@ -16,6 +14,9 @@ from pyselector.interfaces import Arg
 from pyselector.key_manager import KeyManager
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+    from collections.abc import Sequence
+
     from pyselector.interfaces import PromptReturn
 
 
@@ -84,11 +85,12 @@ class Rofi:
         returns the selected item(s) and return code.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, runner: Callable[..., PromptReturn] | None = None) -> None:
         self.name = 'rofi'
         self.url = constants.HOMEPAGE_ROFI
         self.keybind = KeyManager()
         self.keybind.code_count = ROFI_RETURN_CODE_START
+        self._runner = runner if runner is not None else helpers.run
 
     @property
     def command(self) -> str:
@@ -175,73 +177,6 @@ class Rofi:
             log.debug("'%s=%s' not supported in '%s'", arg, value, self.name)
         return args
 
-    @helpers.deprecated("method will be deprecated. use 'select' method")
-    def prompt(
-        self,
-        items: Sequence[T] | None = None,
-        case_sensitive: bool = False,
-        multi_select: bool = False,
-        prompt: str = constants.PROMPT,
-        preprocessor: Callable[..., Any] = str,
-        **kwargs,
-    ) -> PromptReturn:
-        """Prompts the user with a rofi window containing the given items
-           and returns the selected item and code.
-
-        Args:
-            items (Sequence[str, int], optional):  The items to display in the rofi window
-            case_sensitive (bool, optional):       Whether or not to perform a case-sensitive search
-            multi_select (bool, optional):         Whether or not to allow the user to select multiple items
-            prompt (str, optional):                The prompt to display in the rofi window
-            **kwargs:                              Additional keyword arguments.
-
-        Keyword Args:
-            lines    (int): The number of lines to display in the selection window.
-            mesg     (str): A message to display at the top of the selection window.
-            filter   (str): Filter the list by setting text in input bar to filter.
-            location (str): The location of the selection window (e.g. "upper-left", "center" or "bottom-right").
-            width    (str): The width of the selection window (e.g. 60%).
-            height   (str): The height of the selection window (e.g. 50%).
-            theme    (str): The path of the rofi theme to use.
-
-        Returns:
-            A tuple containing the selected item (str or list of str if `multi_select` enabled)
-            and the return code (int).
-
-        Return Code Value
-            0: Row has been selected accepted by user.
-            1: User cancelled the selection.
-            10-28: Row accepted by custom keybinding.
-        """
-        helpers.check_type(items)
-
-        if items is None:
-            items = []
-
-        args = self._build_args(case_sensitive, multi_select, prompt, **kwargs)
-        selected, code = helpers.run(args, items, preprocessor)
-
-        if not selected or code == UserCancel(1):
-            return None, code
-
-        # 'multi-select' is not supported, for now
-        # if multi_select:
-        #     result = extract.items(items, selected, preprocessor)
-        # else:
-        #     result = extract.item(items, selected, preprocessor)
-
-        result: Any = None
-        for item in items:
-            if preprocessor(item) == selected:
-                result = item
-                break
-
-        if not result:
-            log.debug('result is empty')
-            return selected, UserCancel(1)
-
-        return result, code
-
     def select(
         self,
         items: Sequence[T] | None = None,
@@ -251,56 +186,46 @@ class Rofi:
         preprocessor: Callable[..., Any] = str,
         **kwargs,
     ) -> PromptReturn:
-        """
-        Return Code Value
-            0: Row has been selected accepted by user.
-            1: User cancelled the selection.
-            10-28: Row accepted by custom keybinding.
-        """
         helpers.check_type(items)
 
         if items is None:
             items = []
 
         args = self._build_args(case_sensitive, multi_select, prompt, **kwargs)
-        selected, code = helpers.run(args, items, preprocessor)
+        args.extend(['-format', 'i'])  # rofi prints the row index
+        selected, code = self._runner(args, items, preprocessor)
 
         if not selected or code == UserCancel(1):
             return None, code
 
-        # FIX: find a better way to extract the selected item from items
-        if multi_select:
-            result: list[T] = []
-            for i in items:
-                for j in selected.split('\n'):
-                    if preprocessor(i) == j:
-                        result.append(i)
-                        continue
-            return result, code
+        indexes: list[int] = []
+        for l in selected.split('\n'):  # noqa: E741
+            line = l.strip()
+            if not line:
+                continue
+            idx = int(line)
+            if idx >= 0:  # -1 means the user typed text that isn't in the list
+                indexes.append(idx)
 
-        # FIX: find a better way to extract the selected item from items
-        found: Any = None
-        for item in items:
-            if preprocessor(item) == selected:
-                found = item
-                break
-
-        if not found:
+        if not indexes:
             log.debug('result is empty')
             return selected, UserCancel(1)
 
-        return found, code
+        if multi_select:
+            return [items[i] for i in indexes], code
+
+        return items[indexes[0]], code
 
     def input(self, prompt: str = constants.PROMPT, **kwargs) -> str | None:
         args = self._build_args(prompt=prompt, input=True, **kwargs)
-        selected, _ = helpers.run(args, [], lambda: None)
+        selected, _ = self._runner(args, [], lambda: None)
         return selected
 
     def confirm(
         self,
         question: str,
         options: Sequence[str] = ('Yes', 'No'),
-        confirm_opts: Sequence[str] = ('Yes'),
+        confirm_opts: Sequence[str] = ('Yes',),
         **kwargs,
     ) -> bool:
         selected, _ = self.select(items=options, prompt=question, **kwargs)

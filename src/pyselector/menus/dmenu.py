@@ -5,8 +5,6 @@ import logging
 import shlex
 from typing import TYPE_CHECKING
 from typing import Any
-from typing import Callable
-from typing import Sequence
 from typing import TypeVar
 
 from pyselector import constants
@@ -15,6 +13,9 @@ from pyselector.interfaces import Arg
 from pyselector.key_manager import KeyManager
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+    from collections.abc import Sequence
+
     from pyselector.interfaces import PromptReturn
 
 log = logging.getLogger(__name__)
@@ -37,10 +38,11 @@ SUPPORTED_ARGS: dict[str, Arg] = {
 
 
 class Dmenu:
-    def __init__(self) -> None:
+    def __init__(self, runner: Callable[..., Any] | None = None) -> None:
         self.name = 'dmenu'
         self.url = constants.HOMEPAGE_DMENU
         self.keybind = KeyManager()
+        self._runner = runner if runner is not None else helpers.run
 
     @property
     def command(self) -> str:
@@ -133,7 +135,7 @@ class Dmenu:
             items = []
 
         args = self._build_args(case_sensitive, multi_select, prompt, **kwargs)
-        selected, code = helpers.run(args, items, preprocessor)
+        selected, code = self._runner(args, items, preprocessor)
 
         if not selected:
             return None, code
@@ -152,7 +154,7 @@ class Dmenu:
 
     def input(self, prompt: str = constants.PROMPT, **kwargs) -> str | None:
         args = self._build_args(prompt=prompt, input=True, **kwargs)
-        selected, _ = helpers.run(args, [], lambda: None)
+        selected, _ = self._runner(args, [], lambda: None)
         return selected
 
     def select(
@@ -170,28 +172,36 @@ class Dmenu:
             items = []
 
         args = self._build_args(case_sensitive, multi_select, prompt, **kwargs)
-        selected, code = helpers.run(args, items, preprocessor)
+        lines, lookup = self._prepare(items, preprocessor)
+        selected, code = self._runner(args, lines, str)
 
         if not selected:
             return None, code
 
-        result: Any = None
-        for item in items:
-            if preprocessor(item) == selected:
-                result = item
-                break
-
-        if not result:
+        if selected not in lookup:  # user typed text that isn't a row
             log.debug('result is empty')
-            return selected, constants.UserCancel(1)
+            return None, constants.UserCancel(1)
 
-        return result, code
+        return lookup[selected], code
+
+    def _prepare(self, items: Sequence[T], preprocessor: Callable[..., Any]) -> tuple[list[str], dict[str, T]]:
+        lines: list[str] = []
+        lookup: dict[str, T] = {}
+        for item in items:
+            text = str(preprocessor(item))
+            line, n = text, 1
+            while line in lookup:  # duplicate (or collides with an earlier suffix)
+                n += 1
+                line = f'{text} ({n})'
+            lines.append(line)
+            lookup[line] = item
+        return lines, lookup
 
     def confirm(
         self,
         question: str,
         options: Sequence[str] = ('Yes', 'No'),
-        confirm_opts: Sequence[str] = ('Yes'),
+        confirm_opts: Sequence[str] = ('Yes',),
         **kwargs,
     ) -> bool:
         selected, _ = self.select(items=options, prompt=question, **kwargs)
