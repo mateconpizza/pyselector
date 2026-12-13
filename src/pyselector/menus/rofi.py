@@ -179,42 +179,51 @@ class Rofi:
 
     def select(
         self,
-        items: Sequence[T] | None = None,
+        items: Sequence[T],
         case_sensitive: bool = False,
-        multi_select: bool = False,
         prompt: str = constants.PROMPT,
-        preprocessor: Callable[..., Any] = str,
+        preprocessor: Callable[[T], Any] = str,
         **kwargs,
-    ) -> PromptReturn:
-        helpers.check_type(items)
+    ) -> PromptReturn[T]:
+        selected, code = self._select(items, case_sensitive, False, prompt, preprocessor, **kwargs)
+        return (selected[0] if selected else None), code
 
-        if items is None:
-            items = []
+    def select_many(
+        self,
+        items: Sequence[T],
+        case_sensitive: bool = False,
+        prompt: str = constants.PROMPT,
+        preprocessor: Callable[[T], Any] = str,
+        **kwargs,
+    ) -> tuple[list[T], int]:
+        return self._select(items, case_sensitive, True, prompt, preprocessor, **kwargs)
+
+    def _select(
+        self,
+        items: Sequence[T],
+        case_sensitive: bool,
+        multi_select: bool,
+        prompt: str,
+        preprocessor: Callable[[T], Any],
+        **kwargs,
+    ) -> tuple[list[T], int]:
+        helpers.check_type(items)
 
         args = self._build_args(case_sensitive, multi_select, prompt, **kwargs)
         args.extend(['-format', 'i'])  # rofi prints the row index
-        selected, code = self._runner(args, items, preprocessor)
+        output, code = self._runner(args, items, preprocessor)
 
-        if not selected or code == UserCancel(1):
-            return None, code
+        if not output or code == UserCancel(1):
+            return [], code
 
-        indexes: list[int] = []
-        for l in selected.split('\n'):  # noqa: E741
-            line = l.strip()
-            if not line:
-                continue
-            idx = int(line)
-            if idx >= 0:  # -1 means the user typed text that isn't in the list
-                indexes.append(idx)
+        # -1 means the user typed text that isn't in the list
+        indexes = [int(line) for line in output.split() if int(line) >= 0]
 
         if not indexes:
             log.debug('result is empty')
-            return selected, UserCancel(1)
+            return [], UserCancel(1)
 
-        if multi_select:
-            return [items[i] for i in indexes], code
-
-        return items[indexes[0]], code
+        return [items[i] for i in indexes], code
 
     def input(self, prompt: str = constants.PROMPT, **kwargs) -> str | None:
         args = self._build_args(prompt=prompt, input=True, **kwargs)

@@ -38,9 +38,8 @@ def test_select(rofi: Rofi, runner: Mock) -> None:
 def test_select_multi(rofi: Rofi, runner: Mock) -> None:
     runner.return_value = ('0\n2', 0)
 
-    selected, code = rofi.select(
+    selected, code = rofi.select_many(
         ['alpha', 'beta', 'gamma'],
-        multi_select=True,
     )
 
     assert selected == ['alpha', 'gamma']
@@ -61,7 +60,16 @@ def test_select_invalid_index(rofi: Rofi, runner: Mock) -> None:
 
     selected, code = rofi.select(['alpha', 'beta'])
 
-    assert selected == '-1'
+    assert selected is None
+    assert code == UserCancel(1)
+
+
+def test_select_many_invalid_index(rofi: Rofi, runner: Mock) -> None:
+    runner.return_value = ('-1', 0)
+
+    selected, code = rofi.select_many(['alpha', 'beta'])
+
+    assert selected == []
     assert code == UserCancel(1)
 
 
