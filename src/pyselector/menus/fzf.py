@@ -7,7 +7,6 @@ import shlex
 import subprocess
 import sys
 from collections.abc import Callable
-from collections.abc import Iterable
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 from typing import Any
@@ -149,34 +148,51 @@ class Fzf:
 
     def select(
         self,
-        items: Iterable[T],
+        items: Sequence[T],
         case_sensitive: bool = False,
-        multi_select: bool = False,
         prompt: str = constants.PROMPT,
         preprocessor: Callable[[T], Any] = str,
         **kwargs,
-    ) -> PromptReturn:
+    ) -> PromptReturn[T]:
+        selected, code = self._select(items, case_sensitive, False, prompt, preprocessor, **kwargs)
+        return (selected[0] if selected else None), code
+
+    def select_many(
+        self,
+        items: Sequence[T],
+        case_sensitive: bool = False,
+        prompt: str = constants.PROMPT,
+        preprocessor: Callable[[T], Any] = str,
+        **kwargs,
+    ) -> tuple[list[T], int]:
+        return self._select(items, case_sensitive, True, prompt, preprocessor, **kwargs)
+
+    def _select(
+        self,
+        items: Sequence[T],
+        case_sensitive: bool,
+        multi_select: bool,
+        prompt: str,
+        preprocessor: Callable[[T], Any],
+        **kwargs,
+    ) -> tuple[list[T], int]:
         args = self._build_args(case_sensitive, multi_select, prompt, **kwargs)
         lines, lookup = self._prepare(items, preprocessor)
         output, retcode = self._run(args, lines)
 
         if not output or retcode in (UserCancel(1), FZF_INTERRUPTED_CODE):
-            return None, UserCancel(1)
+            return [], UserCancel(1)
 
         has_expect = any(arg.startswith('--expect') for arg in args)
         keybind = output.pop(0) if has_expect else ''
 
-        selected: list[T] = []
-        for line in output:
-            idx = int(line.split(INDEX_SEP, 1)[0])
-            selected.append(lookup[idx])
+        selected = [lookup[int(line.split(INDEX_SEP, 1)[0])] for line in output]
         if not selected:
-            return None, UserCancel(1)
+            return [], UserCancel(1)
 
-        result = selected if multi_select else selected[0]
-        return result, self._resolve_code(keybind, retcode)
+        return selected, self._resolve_code(keybind, retcode)
 
-    def _prepare(self, items: Iterable[T], preprocessor: Callable[[T], Any]) -> tuple[list[str], dict[int, T]]:
+    def _prepare(self, items: Sequence[T], preprocessor: Callable[[T], Any]) -> tuple[list[str], dict[int, T]]:
         lines: list[str] = []
         lookup: dict[int, T] = {}
         for idx, item in enumerate(items):

@@ -8,6 +8,7 @@ from pyselector import constants
 from pyselector import helpers
 from pyselector.constants import UserCancel
 from pyselector.key_manager import KeybindError
+from pyselector.menus.fzf import FZF_INTERRUPTED_CODE
 from pyselector.menus.fzf import Fzf
 from pyselector.menus.fzf import FzfError
 
@@ -179,9 +180,8 @@ def test_select(fzf: Fzf, runner: Mock) -> None:
 def test_select_multi(fzf: Fzf, runner: Mock) -> None:
     runner.return_value = completed(b'0\talpha\n2\tgamma\n')
 
-    selected, code = fzf.select(
+    selected, code = fzf.select_many(
         ['alpha', 'beta', 'gamma'],
-        multi_select=True,
     )
 
     assert selected == ['alpha', 'gamma']
@@ -215,6 +215,51 @@ def test_select_keybind(fzf: Fzf, runner: Mock) -> None:
 
     assert selected == 'beta'
     assert code == 42
+
+
+def test_select_many_single_pick_returns_list(fzf: Fzf, runner: Mock) -> None:
+    runner.return_value = completed(b'1\tbeta\n')
+
+    selected, code = fzf.select_many(['alpha', 'beta'])
+
+    assert selected == ['beta']
+    assert code == 0
+
+
+@pytest.mark.parametrize('returncode', [1, FZF_INTERRUPTED_CODE])
+def test_select_many_cancelled(fzf: Fzf, runner: Mock, returncode: int) -> None:
+    runner.return_value = completed(returncode=returncode)
+
+    selected, code = fzf.select_many(['alpha', 'beta'])
+
+    assert selected == []
+    assert code == UserCancel(1)
+
+
+def test_select_many_empty_output(fzf: Fzf, runner: Mock) -> None:
+    runner.return_value = completed(b'')
+
+    selected, code = fzf.select_many(['alpha', 'beta'])
+
+    assert selected == []
+    assert code == UserCancel(1)
+
+
+def test_select_many_maps_lines_to_objects(fzf: Fzf, runner: Mock) -> None:
+    runner.return_value = completed(b'0\titem-1\n2\titem-3\n')
+
+    selected, code = fzf.select_many([1, 2, 3], preprocessor=lambda i: f'item-{i}')
+
+    assert selected == [1, 3]
+    assert code == 0
+
+
+def test_select_many_duplicate_labels(fzf: Fzf, runner: Mock) -> None:
+    runner.return_value = completed(b'1\tsame\n')
+
+    selected, _ = fzf.select_many([1, 2], preprocessor=lambda _: 'same')
+
+    assert selected == [2]
 
 
 # confirm
