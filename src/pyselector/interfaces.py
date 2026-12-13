@@ -8,7 +8,6 @@ from typing import Protocol
 from typing import TypeVar
 
 from pyselector import constants
-from pyselector import helpers
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -17,7 +16,7 @@ if TYPE_CHECKING:
     from pyselector.key_manager import KeyManager
 
 T = TypeVar('T')
-PromptReturn = tuple[T, int]
+PromptReturn = tuple[T | None, int]
 
 
 @dataclass
@@ -36,24 +35,25 @@ class MenuInterface(Protocol):
     def command(self) -> str:
         """Returns the command to execute for the menu."""
 
-    @helpers.deprecated("method will be deprecated. use 'select' method")
-    def prompt(
-        self,
-        items: list[Any] | tuple[Any] | None = None,
-        case_sensitive: bool | None = None,
-        multi_select: bool = False,
-        prompt: str = constants.PROMPT,
-        preprocessor: Callable[..., Any] = str,
-        **kwargs,
-    ) -> PromptReturn: ...
-
     def select(
         self,
         items: Sequence[T],
-        hide_keys: bool = False,
+        case_sensitive: bool = False,
+        prompt: str = constants.PROMPT,
+        preprocessor: Callable[[T], Any] = str,
         **kwargs,
-    ) -> PromptReturn:
+    ) -> PromptReturn[T]:
         """Shows items in the menu and returns the selected item"""
+
+    def select_many(
+        self,
+        items: Sequence[T],
+        case_sensitive: bool = False,
+        prompt: str = constants.PROMPT,
+        preprocessor: Callable[[T], Any] = str,
+        **kwargs,
+    ) -> tuple[list[T], int]:
+        """Shows items in the menu and returns the selected items"""
 
     def input(self, prompt: str = constants.PROMPT, **kwargs) -> str | None:
         """Shows a prompt in the menu and returns the user's input"""
@@ -62,7 +62,7 @@ class MenuInterface(Protocol):
         self,
         question: str,
         options: Sequence[str] = ('Yes', 'No'),
-        confirm_opts: Sequence[str] = ('Yes'),
+        confirm_opts: Sequence[str] = ('Yes',),
         **kwargs,
     ) -> bool:
         """Prompt the user with a question and a list of options."""
