@@ -100,58 +100,6 @@ class Dmenu:
                 log.debug("'%s=%s' not supported", arg, value)
         return args
 
-    @helpers.deprecated("method will be deprecated. use 'select' method")
-    def prompt(
-        self,
-        items: Sequence[T] | None = None,
-        case_sensitive: bool = False,
-        multi_select: bool = False,
-        prompt: str = constants.PROMPT,
-        preprocessor: Callable[..., Any] = str,
-        **kwargs,
-    ) -> PromptReturn:
-        """Prompts the user with a rofi window containing the given items
-           and returns the selected item and code.
-
-        Args:
-            items (Sequence[str, int], optional):  The items to display in the rofi window
-            case_sensitive (bool, optional):       Whether or not to perform a case-sensitive search
-            multi_select (bool, optional):         Whether or not to allow the user to select multiple items
-            prompt (str, optional):                The prompt to display in the rofi window
-            **kwargs:                              Additional keyword arguments.
-
-        Keyword Args:
-            lines   (int): dmenu lists items vertically, with the given number of lines.
-            bottom  (str): dmenu appears at the bottom of the screen.
-            font    (str): defines the font or font set used.
-            height  (str): The height of the selection window (e.g. 50%).
-
-        Returns:
-            A tuple containing the selected item (str or list of str) and the return code (int).
-        """
-        helpers.check_type(items)
-
-        if items is None:
-            items = []
-
-        args = self._build_args(case_sensitive, multi_select, prompt, **kwargs)
-        selected, code = self._runner(args, items, preprocessor)
-
-        if not selected:
-            return None, code
-
-        result: Any = None
-        for item in items:
-            if preprocessor(item) == selected:
-                result = item
-                break
-
-        if not result:
-            log.debug('result is empty')
-            return selected, constants.UserCancel(1)
-
-        return result, code
-
     def input(self, prompt: str = constants.PROMPT, **kwargs) -> str | None:
         args = self._build_args(prompt=prompt, input=True, **kwargs)
         selected, _ = self._runner(args, [], lambda: None)
@@ -159,30 +107,41 @@ class Dmenu:
 
     def select(
         self,
-        items: Sequence[T] | None = None,
+        items: Sequence[T],
         case_sensitive: bool = False,
-        multi_select: bool = False,
         prompt: str = constants.PROMPT,
-        preprocessor: Callable[..., Any] = str,
+        preprocessor: Callable[[T], Any] = str,
         **kwargs,
-    ) -> tuple[T | None, int]:
+    ) -> PromptReturn[T]:
+        selected, code = self.select_many(items, case_sensitive, prompt, preprocessor, **kwargs)
+        return (selected[0] if selected else None), code
+
+    def select_many(
+        self,
+        items: Sequence[T],
+        case_sensitive: bool = False,
+        prompt: str = constants.PROMPT,
+        preprocessor: Callable[[T], Any] = str,
+        **kwargs,
+    ) -> tuple[list[T], int]:
+        """Ctrl+Return marks an item, Return confirms the last one."""
         helpers.check_type(items)
 
-        if items is None:
-            items = []
-
-        args = self._build_args(case_sensitive, multi_select, prompt, **kwargs)
+        args = self._build_args(case_sensitive, False, prompt, **kwargs)
         lines, lookup = self._prepare(items, preprocessor)
-        selected, code = self._runner(args, lines, str)
+        output, code = self._runner(args, lines, str)
 
-        if not selected:
-            return None, code
+        if not output or code == constants.UserCancel(1):
+            return [], code
 
-        if selected not in lookup:  # user typed text that isn't a row
+        # dict.fromkeys drops repeated picks and keeps their order
+        selected = [lookup[line] for line in dict.fromkeys(output.splitlines()) if line in lookup]
+
+        if not selected:  # user typed text that isn't a row
             log.debug('result is empty')
-            return None, constants.UserCancel(1)
+            return [], constants.UserCancel(1)
 
-        return lookup[selected], code
+        return selected, code
 
     def _prepare(self, items: Sequence[T], preprocessor: Callable[..., Any]) -> tuple[list[str], dict[str, T]]:
         lines: list[str] = []

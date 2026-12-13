@@ -214,6 +214,64 @@ def test_select_invalid_result(dmenu: Dmenu, runner: Mock) -> None:
     assert selected is None
     assert code == constants.UserCancel(1)
 
+def test_select_many(dmenu: Dmenu, runner: Mock) -> None:
+    runner.return_value = ('alpha\ngamma', 0)
+
+    selected, code = dmenu.select_many(['alpha', 'beta', 'gamma'])
+
+    assert selected == ['alpha', 'gamma']
+    assert code == 0
+
+    args, items, preprocessor = runner.call_args.args
+    assert items == ['alpha', 'beta', 'gamma']
+    assert preprocessor is str
+    assert args[:2] == ['dmenu', '-p']
+
+
+def test_select_many_keeps_pick_order_without_duplicates(dmenu: Dmenu, runner: Mock) -> None:
+    runner.return_value = ('beta\nalpha\nbeta', 0)
+
+    selected, code = dmenu.select_many(['alpha', 'beta'])
+
+    assert selected == ['beta', 'alpha']
+    assert code == 0
+
+
+def test_select_many_skips_unknown_lines(dmenu: Dmenu, runner: Mock) -> None:
+    runner.return_value = ('alpha\nunknown', 0)
+
+    selected, code = dmenu.select_many(['alpha', 'beta'])
+
+    assert selected == ['alpha']
+    assert code == 0
+
+
+def test_select_many_cancelled(dmenu: Dmenu, runner: Mock) -> None:
+    runner.return_value = (None, 1)
+
+    selected, code = dmenu.select_many(['alpha', 'beta'])
+
+    assert selected == []
+    assert code == 1
+
+
+def test_select_many_invalid_result(dmenu: Dmenu, runner: Mock) -> None:
+    runner.return_value = ('unknown', 0)
+
+    selected, code = dmenu.select_many(['alpha', 'beta'])
+
+    assert selected == []
+    assert code == constants.UserCancel(1)
+
+
+def test_select_many_maps_lines_to_objects(dmenu: Dmenu, runner: Mock) -> None:
+    items = [1, 2, 3]
+    runner.return_value = ('item-1\nitem-3', 0)
+
+    selected, _ = dmenu.select_many(items, preprocessor=lambda i: f'item-{i}')
+
+    assert selected == [1, 3]
+
 @pytest.mark.parametrize(
     ('response', 'expected'),
     [

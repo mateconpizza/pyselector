@@ -7,13 +7,16 @@ import re
 import shutil
 import subprocess
 import warnings
-from collections.abc import Callable
-from collections.abc import Iterable
-from collections.abc import Sequence
 from functools import wraps
 from typing import IO
+from typing import TYPE_CHECKING
 from typing import Any
 from typing import TypeVar
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from collections.abc import Iterable
+    from collections.abc import Sequence
 
 from pyselector.exc import ExecutableNotFoundError
 
@@ -34,9 +37,6 @@ def check_type(items: Sequence[T]) -> None:
     items_type = type(items).__name__
     if not isinstance(items, (tuple, list)):
         msg = f'items must be a tuple or list, got a {items_type}.'
-        raise ValueError(msg)
-    if not isinstance(items, Sequence):
-        msg = f'items must be a sequence or indexable, got a {items_type}.'
         raise ValueError(msg)
 
 
