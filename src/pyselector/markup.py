@@ -6,43 +6,141 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from enum import StrEnum
 
 from pyselector.colors import SUPPORTED_COLORS
+from pyselector.colors import ColorName
 
 log = logging.getLogger(__name__)
 
 
-def _ansi_foreground(text: str, color: str | None) -> str:
+def _ansi_color(text: str, color: ColorName | str | None, code: int, role: str) -> str:
     if not color:
         return text
 
-    if color not in SUPPORTED_COLORS:
-        log.error("unknown foreground color '%s'", color)
+    try:
+        key = color if isinstance(color, ColorName) else ColorName(color)
+    except ValueError:
+        log.error("unknown %s color '%s'", role, color)
         return text
 
-    text = f'\033[38;2;{SUPPORTED_COLORS[color]}m{text}'
-    return f'{text}\033[0m'
-
-
-def _ansi_background(text: str, color: str | None) -> str:
-    if not color:
+    rgb_seq = SUPPORTED_COLORS.get(key)
+    if not rgb_seq:
         return text
 
-    if color not in SUPPORTED_COLORS:
-        log.error("unknown background color '%s'", color)
-        return text
+    return f'\033[{code};2;{rgb_seq}m{text}\033[0m'
 
-    text = f'\033[48;2;{SUPPORTED_COLORS[color]}m{text}'
-    return f'{text}\033[0m'
+
+def _ansi_foreground(text: str, color: ColorName | str | None) -> str:
+    return _ansi_color(text, color, code=38, role='foreground')
+
+
+def _ansi_background(text: str, color: ColorName | str | None) -> str:
+    return _ansi_color(text, color, code=48, role='background')
+
+
+class PangoMarkup:
+    class FontVariant(StrEnum):
+        NORMAL = 'normal'
+        SMALL_CAPS = 'small-caps'
+        ALL_SMALL_CAPS = 'all-small-caps'
+        PETITE_CAPS = 'petite-caps'
+        ALL_PETITE_CAPS = 'all-petite-caps'
+        UNICASE = 'unicase'
+        TITLE_CAPS = 'title-caps'
+
+    class FontStyle(StrEnum):
+        NORMAL = 'normal'
+        OBLIQUE = 'oblique'
+        ITALIC = 'italic'
+
+    class FontWeight(StrEnum):
+        ULTRALIGHT = 'ultralight'
+        LIGHT = 'light'
+        NORMAL = 'normal'
+        BOLD = 'bold'
+        ULTRABOLD = 'ultrabold'
+        HEAVY = 'heavy'
+
+    class FontSize(StrEnum):
+        XX_SMALL = 'xx-small'
+        X_SMALL = 'x-small'
+        SMALL = 'small'
+        MEDIUM = 'medium'
+        LARGE = 'large'
+        X_LARGE = 'x-large'
+        XX_LARGE = 'xx-large'
+        SMALLER = 'smaller'
+        LARGER = 'larger'
+
+    class FontScale(StrEnum):
+        SUBSCRIPT = 'subscript'
+        SUPERSCRIPT = 'superscript'
+        SMALL_CAPS = 'small-caps'
+
+    class FontStretch(StrEnum):
+        ULTRA_CONDENSED = 'ultracondensed'
+        EXTRA_CONDENSED = 'extracondensed'
+        CONDENSED = 'condensed'
+        SEMI_CONDENSED = 'semicondensed'
+        NORMAL = 'normal'
+        SEMI_EXPANDED = 'semiexpanded'
+        EXPANDED = 'expanded'
+        EXTRA_EXPANDED = 'extraexpanded'
+        ULTRA_EXPANDED = 'ultraexpanded'
+
+    class Underline(StrEnum):
+        NONE = 'none'
+        SINGLE = 'single'
+        DOUBLE = 'double'
+        LOW = 'low'
+        ERROR = 'error'
+
+    class Gravity(StrEnum):
+        SOUTH = 'south'
+        EAST = 'east'
+        NORTH = 'north'
+        WEST = 'west'
+        AUTO = 'auto'
+
+    class GravityHint(StrEnum):
+        NATURAL = 'natural'
+        STRONG = 'strong'
+        LINE = 'line'
+
+    class Overline(StrEnum):
+        NONE = 'none'
+        SINGLE = 'single'
+
+    class TextTransform(StrEnum):
+        NONE = 'none'
+        LOWERCASE = 'lowercase'
+        UPPERCASE = 'uppercase'
+        CAPITALIZE = 'capitalize'
+
+    class Segment(StrEnum):
+        WORD = 'word'
+        SENTENCE = 'sentence'
+
+    class BaselineShift(StrEnum):
+        SUPERSCRIPT = 'superscript'
+        SUBSCRIPT = 'subscript'
+
+    class Show(StrEnum):
+        NONE = 'none'
+        SPACES = 'spaces'
+        LINE_BREAKS = 'line-breaks'
+        IGNORABLES = 'ignorables'
 
 
 @dataclass
 class PangoSpan:
     text: str
+    text_transform: PangoMarkup.TextTransform | None = None
     alpha: str | None = None
     background: str | None = None
     background_alpha: str | None = None
-    baseline_shift: str | None = None
+    baseline_shift: PangoMarkup.BaselineShift | None = None
     bgalpha: str | None = None
     bgcolor: str | None = None
     color: str | None = None
@@ -54,28 +152,29 @@ class PangoSpan:
     font_desc: str | None = None
     font_family: str | None = None
     font_features: str | None = None
-    font_scale: str | None = None
+    font_scale: PangoMarkup.FontScale | None = None
     font_size: str | None = None
-    font_stretch: str | None = None
-    font_style: str | None = None
-    font_variant: str | None = None
-    font_weight: str | None = None
+    font_stretch: PangoMarkup.FontStretch | None = None
+    font_style: PangoMarkup.FontStyle | None = None
+    font_variant: PangoMarkup.FontVariant | None = None
+    font_weight: PangoMarkup.FontWeight | None = None
     foreground: str | None = None
-    gravity: str | None = None
-    gravity_hint: str | None = None
+    gravity: PangoMarkup.Gravity | None = None
+    gravity_hint: PangoMarkup.GravityHint | None = None
     lang: str | None = None
     letter_spacing: str | None = None
-    overline: str | None = None
+    overline: PangoMarkup.Overline | None = None
     overline_color: str | None = None
+    segment: PangoMarkup.Segment | None = None
     rise: str | None = None
-    show: str | None = None
+    show: PangoMarkup.Show | None = None
     size: str | None = None
     stretch: str | None = None
     strikethrough: str | None = None
     strikethrough_color: str | None = None
     style: str | None = None
     sub: bool = False
-    underline: str | None = None
+    underline: PangoMarkup.Underline | None = None
     underline_color: str | None = None
     variant: str | None = None
     weight: str | None = None
@@ -90,11 +189,12 @@ class PangoSpan:
         return hash((self.text, attrs))
 
     def _format_ansi(self) -> str:
+        text = self.text
         if self.fg_ansi:
-            self.text = _ansi_foreground(self.text, self.fg_ansi)
+            text = _ansi_foreground(text, self.fg_ansi)
         if self.bg_ansi:
-            self.text = _ansi_background(self.text, self.bg_ansi)
-        return self.text
+            text = _ansi_background(text, self.bg_ansi)
+        return text
 
     def __str__(self) -> str:
         if self.markup and self.ansi:
@@ -108,12 +208,14 @@ class PangoSpan:
         if not self.markup:
             return self.text
 
-        attrs = []
-        for attr in self.__dict__:
-            if attr not in ('text', 'markup', 'sub', 'ansi', 'fg_ansi', 'bg_ansi') and self.__dict__[attr] is not None:
-                attrs.append(f'{attr}="{self.__dict__[attr]}"')
+        attrs = [
+            f'{attr}="{self.__dict__[attr]}"'
+            for attr in self.__dict__
+            if attr not in ('text', 'markup', 'sub', 'ansi', 'fg_ansi', 'bg_ansi')
+            and self.__dict__[attr] is not None
+        ]
 
-        text = self.text
-        if self.sub:
-            text = f'<sub>{text}</sub>'
-        return f'<span {"".join(attrs)}>{text}</span>'
+        text = f'<sub>{self.text}</sub>' if self.sub else self.text
+        attributes = f' {" ".join(attrs)}' if attrs else ''
+
+        return f'<span{attributes}>{text}</span>'
