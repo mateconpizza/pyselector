@@ -12,7 +12,7 @@ sync:
 
 # Tests
 test:
-	$(UV_RUN) pytest $(TESTS)
+	$(UV_RUN) pytest $(TESTS) -v
 
 test-fast:
 	$(UV_RUN) pytest -q $(TESTS)
