@@ -7,6 +7,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import TypeAlias
 
 from pyselector.colors import SUPPORTED_COLORS
 from pyselector.colors import ColorName
@@ -62,6 +63,8 @@ class PangoMarkup:
         ULTRABOLD = 'ultrabold'
         HEAVY = 'heavy'
 
+    Weight: TypeAlias = FontWeight
+
     class FontSize(StrEnum):
         XX_SMALL = 'xx-small'
         X_SMALL = 'x-small'
@@ -72,6 +75,8 @@ class PangoMarkup:
         XX_LARGE = 'xx-large'
         SMALLER = 'smaller'
         LARGER = 'larger'
+
+    Size: TypeAlias = FontSize
 
     class FontScale(StrEnum):
         SUBSCRIPT = 'subscript'
@@ -88,6 +93,8 @@ class PangoMarkup:
         EXPANDED = 'expanded'
         EXTRA_EXPANDED = 'extraexpanded'
         ULTRA_EXPANDED = 'ultraexpanded'
+
+    Stretch: TypeAlias = FontStretch
 
     class Underline(StrEnum):
         NONE = 'none'
@@ -153,7 +160,7 @@ class PangoSpan:
     font_family: str | None = None
     font_features: str | None = None
     font_scale: PangoMarkup.FontScale | None = None
-    font_size: str | None = None
+    font_size: PangoMarkup.FontSize | None = None
     font_stretch: PangoMarkup.FontStretch | None = None
     font_style: PangoMarkup.FontStyle | None = None
     font_variant: PangoMarkup.FontVariant | None = None
@@ -168,8 +175,8 @@ class PangoSpan:
     segment: PangoMarkup.Segment | None = None
     rise: str | None = None
     show: PangoMarkup.Show | None = None
-    size: str | None = None
-    stretch: str | None = None
+    size: PangoMarkup.Size | None = None
+    stretch: PangoMarkup.Stretch | None = None
     strikethrough: str | None = None
     strikethrough_color: str | None = None
     style: str | None = None
@@ -177,7 +184,7 @@ class PangoSpan:
     underline: PangoMarkup.Underline | None = None
     underline_color: str | None = None
     variant: str | None = None
-    weight: str | None = None
+    weight: PangoMarkup.Weight | None = None
     markup: bool = True
     # ansi codes
     ansi: bool = False
@@ -211,8 +218,7 @@ class PangoSpan:
         attrs = [
             f'{attr}="{self.__dict__[attr]}"'
             for attr in self.__dict__
-            if attr not in ('text', 'markup', 'sub', 'ansi', 'fg_ansi', 'bg_ansi')
-            and self.__dict__[attr] is not None
+            if attr not in ('text', 'markup', 'sub', 'ansi', 'fg_ansi', 'bg_ansi') and self.__dict__[attr] is not None
         ]
 
         text = f'<sub>{self.text}</sub>' if self.sub else self.text
