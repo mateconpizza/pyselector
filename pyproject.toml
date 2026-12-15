@@ -131,6 +131,7 @@ required-imports = ["from __future__ import annotations"]
   "A002",    # shadowing a Python builtin
   "I002",    # missing required import
   "PLR2004", # Magic number
+  "ARG001",  # Pytest parametrize fn param
 ]
 
 [tool.ruff.lint.flake8-tidy-imports]
