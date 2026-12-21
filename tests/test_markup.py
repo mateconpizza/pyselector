@@ -66,11 +66,11 @@ def test_ansi_unsupported_color(monkeypatch):
 
 
 def test_span_default():
-    assert str(PangoSpan('hello')) == '<span>hello</span>'
+    assert str(PangoSpan('hello', markup=True)) == '<span>hello</span>'
 
 
 def test_span_with_single_attribute():
-    span = PangoSpan('hello', foreground='#008B8B')
+    span = PangoSpan('hello', foreground='#008B8B', markup=True)
 
     assert str(span) == '<span foreground="#008B8B">hello</span>'
 
@@ -81,13 +81,14 @@ def test_span_with_multiple_attributes():
         font_style=PangoMarkup.FontStyle.ITALIC,
         font_weight=PangoMarkup.FontWeight.BOLD,
         underline=PangoMarkup.Underline.SINGLE,
+        markup=True,
     )
 
     assert str(span) == ('<span font_style="italic" font_weight="bold" underline="single">hello</span>')
 
 
 def test_span_with_subscript():
-    span = PangoSpan('H2O', sub=True)
+    span = PangoSpan('H2O', sub=True, markup=True)
 
     assert str(span) == '<span><sub>H2O</sub></span>'
 
@@ -96,7 +97,7 @@ def test_span_without_markup():
     span = PangoSpan(
         'hello',
         foreground='#008B8B',
-        weight='bold',
+        weight=PangoMarkup.Weight.BOLD,
         markup=False,
     )
 
@@ -106,14 +107,15 @@ def test_span_without_markup():
 def test_span_with_str_enum():
     span = PangoSpan(
         'hello',
-        font_style=PangoMarkup.FontStyle.ITALIC,
-        font_weight=PangoMarkup.FontWeight.BOLD,
+        style=PangoMarkup.FontStyle.ITALIC,
+        weight=PangoMarkup.Weight.BOLD,
+        markup=True,
     )
 
     result = str(span)
 
-    assert 'font_style="italic"' in result
-    assert 'font_weight="bold"' in result
+    assert 'style="italic"' in result
+    assert 'weight="bold"' in result
 
 
 # ANSI rendering through PangoSpan
@@ -124,7 +126,7 @@ def test_span_ansi_foreground(colors):
         'hello',
         markup=False,
         ansi=True,
-        fg_ansi=ColorName.GREEN,
+        foreground=ColorName.GREEN,
     )
 
     assert str(span) == '\033[38;2;0;255;0mhello\033[0m'
@@ -135,7 +137,7 @@ def test_span_ansi_background(colors):
         'hello',
         markup=False,
         ansi=True,
-        bg_ansi=ColorName.RED,
+        background=ColorName.RED,
     )
 
     assert str(span) == '\033[48;2;255;0;0mhello\033[0m'
@@ -146,7 +148,7 @@ def test_span_ansi_does_not_mutate_text(colors):
         'hello',
         markup=False,
         ansi=True,
-        fg_ansi=ColorName.GREEN,
+        foreground=ColorName.GREEN,
     )
 
     first = str(span)

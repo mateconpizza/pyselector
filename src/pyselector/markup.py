@@ -6,7 +6,10 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from dataclasses import fields
+from enum import Enum
 from enum import StrEnum
+from typing import Any
 from typing import TypeAlias
 
 from pyselector.colors import SUPPORTED_COLORS
@@ -140,7 +143,16 @@ class PangoMarkup:
         IGNORABLES = 'ignorables'
 
 
-@dataclass
+_NOT_PANGO = frozenset({'text', 'markup', 'ansi', 'sub'})
+
+
+def _value(v: Any) -> str:
+    if isinstance(v, ColorName):
+        return v.hex
+    return str(v.value if isinstance(v, Enum) else v)
+
+
+@dataclass(frozen=True, slots=True)
 class PangoSpan:
     text: str
     text_transform: PangoMarkup.TextTransform | None = None
@@ -185,23 +197,8 @@ class PangoSpan:
     underline_color: str | None = None
     variant: str | None = None
     weight: PangoMarkup.Weight | None = None
-    markup: bool = True
-    # ansi codes
+    markup: bool = False
     ansi: bool = False
-    fg_ansi: str | None = None
-    bg_ansi: str | None = None
-
-    def __hash__(self):
-        attrs = tuple(self.__dict__[attr] for attr in sorted(self.__dict__.keys()) if attr not in ('text', 'sub'))
-        return hash((self.text, attrs))
-
-    def _format_ansi(self) -> str:
-        text = self.text
-        if self.fg_ansi:
-            text = _ansi_foreground(text, self.fg_ansi)
-        if self.bg_ansi:
-            text = _ansi_background(text, self.bg_ansi)
-        return text
 
     def __str__(self) -> str:
         if self.markup and self.ansi:
@@ -210,18 +207,24 @@ class PangoSpan:
             raise ValueError(err)
 
         if self.ansi:
-            return self._format_ansi()
+            return self._ansi()
+        if self.markup:
+            return self._markup()
+        return self.text
 
-        if not self.markup:
-            return self.text
+    def _ansi(self) -> str:
+        text = self.text
+        if isinstance(self.foreground, ColorName):
+            text = _ansi_foreground(text, self.foreground)
+        if isinstance(self.background, ColorName):
+            text = _ansi_background(text, self.background)
+        return text
 
-        attrs = [
-            f'{attr}="{self.__dict__[attr]}"'
-            for attr in self.__dict__
-            if attr not in ('text', 'markup', 'sub', 'ansi', 'fg_ansi', 'bg_ansi') and self.__dict__[attr] is not None
-        ]
-
-        text = f'<sub>{self.text}</sub>' if self.sub else self.text
-        attributes = f' {" ".join(attrs)}' if attrs else ''
-
-        return f'<span{attributes}>{text}</span>'
+    def _markup(self) -> str:
+        attrs = ' '.join(
+            f'{f.name}="{_value(v)}"'
+            for f in fields(self)
+            if f.name not in _NOT_PANGO and (v := getattr(self, f.name)) is not None
+        )
+        body = f'<sub>{self.text}</sub>' if self.sub else self.text
+        return f'<span {attrs}>{body}</span>' if attrs else f'<span>{body}</span>'
