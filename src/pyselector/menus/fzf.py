@@ -142,6 +142,12 @@ class Fzf:
         if kwargs.pop('input', False):
             args.append('--print-query')
 
+        selected_index = kwargs.pop('selected_index', 0)
+        args.extend([
+            '--bind',
+            f'load:pos({selected_index + 1})',
+        ])
+
         args.extend(['--delimiter', '\t', '--with-nth', '2..'])
 
         return args

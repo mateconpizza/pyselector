@@ -173,6 +173,14 @@ class Rofi:
         args.extend(self._build_mesg(kwargs))
         args.extend(self._build_title_markup(kwargs))
 
+        selected_index = kwargs.pop('selected_index', 0)
+        args.extend(
+            [
+                '-selected-row',
+                str(selected_index),
+            ]
+        )
+
         for arg, value in kwargs.items():
             log.debug("'%s=%s' not supported in '%s'", arg, value, self.name)
         return args
