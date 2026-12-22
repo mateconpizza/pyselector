@@ -8,12 +8,6 @@ import logging
 from enum import StrEnum
 from functools import lru_cache
 
-from PIL import ImageColor
-from Xlib.display import Display
-from Xlib.error import DisplayError
-from Xlib.Xatom import RESOURCE_MANAGER
-from Xlib.Xatom import STRING
-
 logger = logging.getLogger(__name__)
 
 
@@ -70,6 +64,11 @@ PALETTE: dict[ColorName, tuple[str, str]] = {
 @lru_cache
 def load_colors() -> dict[str, str]:
     """X resources, or an empty dict if X11 isn't available."""
+    from Xlib.display import Display
+    from Xlib.error import DisplayError
+    from Xlib.Xatom import RESOURCE_MANAGER
+    from Xlib.Xatom import STRING
+
     try:
         display = Display()
     except DisplayError:
@@ -88,8 +87,25 @@ def load_colors() -> dict[str, str]:
     return {kv[0].strip(): kv[1].strip() for kv in pairs if len(kv) == 2}  # noqa: PLR2004
 
 
+_HEX_RGB_LEN = 6
+_HEX_RGB_STR_LEN = _HEX_RGB_LEN + 1  # '#' + RRGGBB
+_RGB_CHANNELS = 3
+
+
 def rgb(color: str) -> str:
-    return ';'.join(str(value) for value in ImageColor.getcolor(color, 'RGB'))
+    if len(color) == _HEX_RGB_STR_LEN and color.startswith('#'):
+        hex_digits = color[1:]
+        if len(hex_digits) == _HEX_RGB_LEN:
+            try:
+                values = bytes.fromhex(hex_digits)
+            except ValueError:
+                values = b''
+            if len(values) == _RGB_CHANNELS:
+                return ';'.join(map(str, values))
+
+    from PIL import ImageColor
+
+    return ';'.join(map(str, ImageColor.getcolor(color, 'RGB')))
 
 
 def _getter(name: ColorName) -> staticmethod[..., str]:
@@ -130,4 +146,13 @@ def _supported(name: ColorName) -> str:
         return rgb(fallback)
 
 
-SUPPORTED_COLORS: dict[ColorName, str] = {name: _supported(name) for name in ColorName}
+@lru_cache
+def _supported_colors() -> dict[ColorName, str]:
+    return {name: _supported(name) for name in ColorName}
+
+
+def __getattr__(attr: str) -> dict[ColorName, str]:
+    if attr == 'SUPPORTED_COLORS':
+        return _supported_colors()
+    err = f'module {__name__!r} has no attribute {attr!r}'
+    raise AttributeError(err)
