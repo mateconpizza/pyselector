@@ -126,6 +126,8 @@ required-imports = ["from __future__ import annotations"]
   "A003",    # builtin-attribute-shadowing
   "PLR0913",
 ]
+"src/pyselector/colors.py" = ["PLC0415"]
+"src/pyselector/markup.py" = ["PLC0415"]
 "tests/**/*" = [
   "S101",    # use of `assert` detected
   "A002",    # shadowing a Python builtin

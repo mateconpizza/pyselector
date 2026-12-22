@@ -12,7 +12,7 @@ from enum import StrEnum
 from typing import Any
 from typing import TypeAlias
 
-from pyselector.colors import SUPPORTED_COLORS
+from pyselector import colors
 from pyselector.colors import ColorName
 
 log = logging.getLogger(__name__)
@@ -28,7 +28,7 @@ def _ansi_color(text: str, color: ColorName | str | None, code: int, role: str) 
         log.error("unknown %s color '%s'", role, color)
         return text
 
-    rgb_seq = SUPPORTED_COLORS.get(key)
+    rgb_seq = colors.SUPPORTED_COLORS.get(key)
     if not rgb_seq:
         return text
 
