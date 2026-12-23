@@ -39,7 +39,8 @@ def completed(
 
 
 def test_build_args_defaults(fzf: Fzf) -> None:
-    args = fzf._build_args()
+    idx = 3
+    args = fzf._build_args(selected_index=idx)
 
     assert args == [
         'fzf',
@@ -47,6 +48,8 @@ def test_build_args_defaults(fzf: Fzf) -> None:
         f'--prompt={constants.PROMPT}',
         '-i',
         '--no-preview',
+        '--bind',
+        f'load:pos({idx+1})',
         '--delimiter',
         '\t',
         '--with-nth',
@@ -55,6 +58,7 @@ def test_build_args_defaults(fzf: Fzf) -> None:
 
 
 def test_build_args_options(fzf: Fzf) -> None:
+    idx = 3
     args = fzf._build_args(
         case_sensitive=True,
         multi_select=True,
@@ -63,6 +67,7 @@ def test_build_args_options(fzf: Fzf) -> None:
         preview=True,
         height='40%',
         mesg='Select an item',
+        selected_index=idx,
     )
 
     assert args == [
@@ -74,6 +79,8 @@ def test_build_args_options(fzf: Fzf) -> None:
         '--height=40%',
         '--multi',
         '--header=Select an item',
+        '--bind',
+        f'load:pos({idx+1})',
         '--delimiter',
         '\t',
         '--with-nth',

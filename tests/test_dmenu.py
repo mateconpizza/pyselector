@@ -298,7 +298,6 @@ def test_input(dmenu: Dmenu, runner: Mock) -> None:
     result = dmenu.input(prompt='Search> ')
 
     assert result == 'twitch channel'
-    runner.assert_called_once()
 
     args, items, _ = runner.call_args.args
     assert items == []

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import shlex
+from functools import cached_property
 from typing import TYPE_CHECKING
 from typing import Any
 from typing import TypeVar
@@ -28,12 +29,12 @@ SUPPORTED_ARGS: dict[str, Arg] = {
     'prompt': Arg('-p', 'defines the prompt to be displayed to the left of the input field', str),
     'lines': Arg('lines', 'dmenu lists items vertically, with the given number of lines', int),
     'bottom': Arg('bottom', 'dmenu appears at the bottom of the screen', bool),
-    # FIX: create _build_font fn
     'fn': Arg('fn', 'defines the font or font set used', str),
     'nb': Arg('nb', 'defines the normal background color', str),
     'nf': Arg('nf', 'defines the normal foreground color', str),
     'sb': Arg('sb', 'defines the selected background color', str),
     'sf': Arg('sf', 'defines the selected foreground color', str),
+    '-n': Arg('n', 'preselected item starting from 0', str),
 }
 
 
@@ -94,6 +95,12 @@ class Dmenu:
 
         for key in self.keybind.current:
             log.debug('key=%s not supported in dmenu', key)
+
+        selected_index = kwargs.pop('selected_index', 0)
+        if self.supports_preselect:
+            args.extend(['-n', str(selected_index)])
+        elif selected_index:
+            log.debug('ignoring selected_index: dmenu does not support preselect')
 
         if kwargs:
             for arg, value in kwargs.items():
@@ -170,3 +177,23 @@ class Dmenu:
 
     def supported(self) -> str:
         return '\n'.join(f'{k:<10} {v.type.__name__.upper():<5} {v.help}' for k, v in SUPPORTED_ARGS.items())
+
+    @cached_property
+    def supports_preselect(self) -> bool:
+        # https://tools.suckless.org/dmenu/patches/preselect/
+        args = [
+            *shlex.split(self.command),
+            '-n',
+            '0',
+            '-v',
+        ]
+
+        try:
+            _, code = self._runner(args, [], str, quiet=True)
+        except OSError as exc:
+            log.debug('failed to detect dmenu preselect support: %s', exc)
+            return False
+
+        supported = code == 0
+        log.debug('dmenu preselect supported: %s', supported)
+        return supported

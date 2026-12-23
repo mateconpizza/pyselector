@@ -4,6 +4,7 @@ import logging
 
 import pytest
 
+from pyselector import colors
 from pyselector import markup
 from pyselector.colors import ColorName
 from pyselector.markup import PangoMarkup
@@ -11,16 +12,13 @@ from pyselector.markup import PangoSpan
 
 
 @pytest.fixture
-def colors(monkeypatch):
-    monkeypatch.setattr(
-        markup,
-        'SUPPORTED_COLORS',
-        {
-            ColorName.GREEN: '0;255;0',
-            ColorName.DARK_CYAN: '0;139;139',
-            ColorName.RED: '255;0;0',
-        },
-    )
+def colores(monkeypatch):
+    palette = {
+        ColorName.GREEN: '0;255;0',
+        ColorName.DARK_CYAN: '0;139;139',
+        ColorName.RED: '255;0;0',
+    }
+    monkeypatch.setattr(colors, '_supported_colors', lambda: palette)
 
 
 # ANSI colors
@@ -33,11 +31,11 @@ def colors(monkeypatch):
         ('green', '\033[38;2;0;255;0mhello\033[0m'),
     ],
 )
-def test_ansi_foreground(colors, color, expected):
+def test_ansi_foreground(colores, color, expected):
     assert markup._ansi_foreground('hello', color) == expected
 
 
-def test_ansi_background(colors):
+def test_ansi_background(colores):
     result = markup._ansi_background('hello', ColorName.GREEN)
 
     assert result == '\033[48;2;0;255;0mhello\033[0m'
@@ -57,7 +55,7 @@ def test_ansi_unknown_color(caplog):
 
 
 def test_ansi_unsupported_color(monkeypatch):
-    monkeypatch.setattr(markup, 'SUPPORTED_COLORS', {})
+    monkeypatch.setattr(colors, '_supported_colors', dict)
 
     assert markup._ansi_foreground('hello', ColorName.GREEN) == 'hello'
 
@@ -121,7 +119,7 @@ def test_span_with_str_enum():
 # ANSI rendering through PangoSpan
 
 
-def test_span_ansi_foreground(colors):
+def test_span_ansi_foreground(colores):
     span = PangoSpan(
         'hello',
         markup=False,
@@ -132,7 +130,7 @@ def test_span_ansi_foreground(colors):
     assert str(span) == '\033[38;2;0;255;0mhello\033[0m'
 
 
-def test_span_ansi_background(colors):
+def test_span_ansi_background(colores):
     span = PangoSpan(
         'hello',
         markup=False,
@@ -143,7 +141,7 @@ def test_span_ansi_background(colors):
     assert str(span) == '\033[48;2;255;0;0mhello\033[0m'
 
 
-def test_span_ansi_does_not_mutate_text(colors):
+def test_span_ansi_does_not_mutate_text(colores):
     span = PangoSpan(
         'hello',
         markup=False,
