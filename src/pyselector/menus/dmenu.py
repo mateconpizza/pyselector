@@ -12,6 +12,7 @@ from pyselector import constants
 from pyselector import helpers
 from pyselector.interfaces import Arg
 from pyselector.key_manager import KeyManager
+from pyselector.menus._registry import register
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -22,10 +23,11 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 T = TypeVar('T')
+HOMEPAGE_DMENU = 'https://tools.suckless.org/dmenu'
 
 SUPPORTED_ARGS: dict[str, Arg] = {
     'name': Arg('dmenu', 'dmenu', str),
-    'url': Arg('url', constants.HOMEPAGE_DMENU, str),
+    'url': Arg('url', HOMEPAGE_DMENU, str),
     'prompt': Arg('-p', 'defines the prompt to be displayed to the left of the input field', str),
     'lines': Arg('lines', 'dmenu lists items vertically, with the given number of lines', int),
     'bottom': Arg('bottom', 'dmenu appears at the bottom of the screen', bool),
@@ -38,10 +40,11 @@ SUPPORTED_ARGS: dict[str, Arg] = {
 }
 
 
+@register('dmenu')
 class Dmenu:
     def __init__(self, runner: Callable[..., Any] | None = None) -> None:
         self.name = 'dmenu'
-        self.url = constants.HOMEPAGE_DMENU
+        self.url = HOMEPAGE_DMENU
         self.keybind = KeyManager()
         self._runner = runner if runner is not None else helpers.run
 
@@ -175,9 +178,6 @@ class Dmenu:
             return False
         return selected in confirm_opts
 
-    def supported(self) -> str:
-        return '\n'.join(f'{k:<10} {v.type.__name__.upper():<5} {v.help}' for k, v in SUPPORTED_ARGS.items())
-
     @cached_property
     def supports_preselect(self) -> bool:
         # https://tools.suckless.org/dmenu/patches/preselect/
@@ -197,3 +197,6 @@ class Dmenu:
         supported = code == 0
         log.debug('dmenu preselect supported: %s', supported)
         return supported
+
+    def supported(self) -> str:
+        return '\n'.join(f'{k:<10} {v.type.__name__.upper():<5} {v.help}' for k, v in SUPPORTED_ARGS.items())

@@ -18,6 +18,7 @@ from pyselector.constants import UserCancel
 from pyselector.interfaces import Arg
 from pyselector.key_manager import KeybindError
 from pyselector.key_manager import KeyManager
+from pyselector.menus._registry import register
 
 if TYPE_CHECKING:
     from pyselector.interfaces import PromptReturn
@@ -25,9 +26,12 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 T = TypeVar('T')
+HOMEPAGE_FZF = 'https://github.com/junegunn/fzf'
+
 INDEX_SEP = '\t'
 FZF_INTERRUPTED_CODE = 130
 FZF_RETURN_CODE_START = 10
+
 SUPPORTED_ARGS: dict[str, Arg] = {
     'prompt': Arg('--prompt', 'set prompt', str),
     'cycle': Arg('--cycle', 'enable cyclic scroll', bool),
@@ -46,10 +50,11 @@ class FzfError(Exception):
     pass
 
 
+@register('fzf', style='ansi')
 class Fzf:
     def __init__(self, runner: ProcessRunner | None = None) -> None:
         self.name = 'fzf'
-        self.url = constants.HOMEPAGE_FZF
+        self.url = HOMEPAGE_FZF
         self.keybind = KeyManager()
         self.keybind.code_count = FZF_RETURN_CODE_START
         self._runner = runner if runner is not None else subprocess.run
@@ -143,10 +148,12 @@ class Fzf:
             args.append('--print-query')
 
         selected_index = kwargs.pop('selected_index', 0)
-        args.extend([
-            '--bind',
-            f'load:pos({selected_index + 1})',
-        ])
+        args.extend(
+            [
+                '--bind',
+                f'load:pos({selected_index + 1})',
+            ]
+        )
 
         args.extend(['--delimiter', '\t', '--with-nth', '2..'])
 

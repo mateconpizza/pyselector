@@ -5,10 +5,18 @@
 from __future__ import annotations
 
 import logging
+from enum import Enum
 from enum import StrEnum
+from enum import auto
 from functools import lru_cache
 
 logger = logging.getLogger(__name__)
+
+
+class ColorMode(Enum):
+    NONE = auto()
+    PANGO = auto()
+    ANSI = auto()
 
 
 class ColorName(StrEnum):
