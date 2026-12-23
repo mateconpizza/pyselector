@@ -41,6 +41,20 @@ testpaths = ["tests"]
 [tool.coverage.run]
 omit = ["src/pyselector/interfaces.py"]
 
+[tool.ty.rules]
+blanket-ignore-comment = "error"
+unused-ignore-comment = "warn"
+unused-type-ignore-comment = "warn"
+
+[tool.ty.analysis]
+allowed-unresolved-imports = ["**"]
+
+[tool.ty.src]
+include = ["src", "tests"]
+
+[tool.ty.terminal]
+output-format = "full"
+
 [tool.coverage.report]
 exclude_lines = ["no cov", "if __name__ == .__main__.:", "if TYPE_CHECKING:"]
 

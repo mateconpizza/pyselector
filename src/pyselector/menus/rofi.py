@@ -9,9 +9,9 @@ from typing import TypeVar
 
 from pyselector import constants
 from pyselector import helpers
-from pyselector.constants import UserCancel
 from pyselector.interfaces import Arg
 from pyselector.key_manager import KeyManager
+from pyselector.menus._registry import register
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -23,6 +23,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 T = TypeVar('T')
+HOMEPAGE_ROFI = 'https://github.com/davatorium/rofi'
 ROFI_RETURN_CODE_START = 10
 
 LOCATION = {
@@ -39,7 +40,7 @@ LOCATION = {
 
 SUPPORTED_ARGS = {
     'name': Arg('rofi', 'rofi', str),
-    'url': Arg('', constants.HOMEPAGE_ROFI, str),
+    'url': Arg('', HOMEPAGE_ROFI, str),
     'markup': Arg('-markup-rows', 'enable markup in rows', bool),
     'prompt': Arg('-p', 'set prompt', str),
     'lines': Arg('-l', 'set number of lines', int),
@@ -70,6 +71,7 @@ def location(direction: str = 'center') -> str:
         raise KeyError(msg, e, list(LOCATION.keys())) from e
 
 
+@register('rofi', style='markup')
 class Rofi:
     """
     A Python wrapper for the rofi application, which provides a simple and
@@ -80,14 +82,14 @@ class Rofi:
     prompt message, and more
 
     Methods:
-        prompt(items=None, case_sensitive=False, multi_select=False, prompt="PySelector> ", **kwargs):
+        select(items=None, case_sensitive=False, multi_select=False, prompt="PySelector> ", **kwargs):
         Displays a rofi selection window with the specified items and settings,
         returns the selected item(s) and return code.
     """
 
     def __init__(self, runner: Callable[..., PromptReturn] | None = None) -> None:
         self.name = 'rofi'
-        self.url = constants.HOMEPAGE_ROFI
+        self.url = HOMEPAGE_ROFI
         self.keybind = KeyManager()
         self.keybind.code_count = ROFI_RETURN_CODE_START
         self._runner = runner if runner is not None else helpers.run
@@ -221,7 +223,7 @@ class Rofi:
         args.extend(['-format', 'i'])  # rofi prints the row index
         output, code = self._runner(args, items, preprocessor)
 
-        if not output or code == UserCancel(1):
+        if not output or code == constants.UserCancel(1):
             return [], code
 
         # -1 means the user typed text that isn't in the list
@@ -229,7 +231,7 @@ class Rofi:
 
         if not indexes:
             log.debug('result is empty')
-            return [], UserCancel(1)
+            return [], constants.UserCancel(1)
 
         return [items[i] for i in indexes], code
 
