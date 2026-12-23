@@ -3,19 +3,14 @@
 from __future__ import annotations
 
 import logging
-import re
 import shutil
 import subprocess
-import warnings
-from functools import wraps
-from typing import IO
 from typing import TYPE_CHECKING
 from typing import Any
 from typing import TypeVar
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-    from collections.abc import Iterable
     from collections.abc import Sequence
 
 from pyselector.exc import ExecutableNotFoundError
@@ -44,6 +39,8 @@ def run(
     args: list[str],
     items: Sequence[T],
     preprocessor: Callable[..., Any],
+    *,
+    quiet: bool = False,
 ) -> tuple[str | None, int]:
     logger.debug('executing: %s', args)
 
@@ -52,6 +49,7 @@ def run(
         args,
         stdout=subprocess.PIPE,
         stdin=subprocess.PIPE,
+        stderr=subprocess.DEVNULL if quiet else None,
         text=True,
     ) as proc:
         input_items = '\n'.join(map(preprocessor, items))
@@ -62,64 +60,3 @@ def run(
         return None, return_code
 
     return selected.rstrip('\n'), return_code
-
-
-def remove_ansi_codes(text: str) -> str:
-    """
-    Removes ANSI escape codes representing color information from a string.
-
-    Args:
-        text (str): The text potentially containing ANSI color codes.
-
-    Returns:
-        str: The text with color codes removed.
-    """
-    color_code_pattern = r'\033\[[\d;]*m'
-    return re.sub(color_code_pattern, '', text)
-
-
-def write_items_to_stdin(stdin: IO[bytes], items: Iterable[Any], encoding: str, preprocessor: Callable[..., Any]):
-    byte = None
-    newline_char = '\n'
-    return_char = '\r'
-    for item in items:
-        line = preprocessor(item)
-        byte = _check_byte_encoding(line, byte, newline_char, return_char)
-        if not byte:
-            line = line.encode(encoding)
-        stdin.write(line + b'\n')
-        stdin.flush()
-
-
-def _check_byte_encoding(line: Any, byte: bool | None, newline_char: str | bytes, return_char: str | bytes) -> bool:
-    if byte is None:
-        byte = isinstance(line, bytes)
-        if byte:
-            newline_char = b'\n'
-            return_char = b'\r'
-    elif isinstance(line, bytes) is not byte:
-        msg = f'element values must be all byte strings or all unicode strings, not mixed of them: {line}'
-        raise ValueError(msg)
-    if newline_char in line or return_char in line:
-        msg = rf'element values must not contain CR({return_char!r})/' rf'LF({newline_char!r}): {line!r}'
-        raise ValueError(msg)
-    return byte
-
-
-def read_output_from_stdout(stdout: IO[bytes], encoding: str) -> tuple[str, str]:
-    # FIX: type: mypy: "IO[bytes]" has no attribute "peek"
-    byte = isinstance(stdout.peek(1), bytes)  # type: ignore[attr-defined]
-    decode = (lambda b: b.decode(encoding)) if byte else (lambda t: t)
-    return tuple(decode(ln.strip(b'\r\n\0')) for ln in iter(stdout.readline, b''))
-
-
-def deprecated(mesg: str) -> Callable[..., Any]:
-    def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
-        @wraps(func)
-        def wrapper(*args: Any, **kwargs: Any) -> Any:
-            warnings.warn(f'{func.__name__!r} {mesg}', DeprecationWarning, stacklevel=2)
-            return func(*args, **kwargs)
-
-        return wrapper
-
-    return decorator

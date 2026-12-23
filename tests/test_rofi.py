@@ -108,6 +108,8 @@ def test_build_args_defaults(rofi: Rofi) -> None:
         '-i',
         '-theme-str',
         'textbox { markup: false;}',
+        '-selected-row',
+        '0',
     ]
 
 
@@ -138,6 +140,7 @@ def test_build_args_options(rofi: Rofi) -> None:
         height='60%',
         mesg='Choose a game',
         title_markup=True,
+        selected_index=0,
     )
 
     assert args == [
@@ -163,6 +166,8 @@ def test_build_args_options(rofi: Rofi) -> None:
         'Choose a game',
         '-theme-str',
         'textbox { markup: true;}',
+        '-selected-row',
+        '0',
     ]
 
 
