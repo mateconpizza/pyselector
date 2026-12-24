@@ -34,6 +34,7 @@ pip install pyselector
   - [`fzf`](https://github.com/junegunn/fzf)
   - [`Rofi`](https://github.com/davatorium/rofi)
   - [`dmenu`](https://tools.suckless.org/dmenu/)
+  - [`bemenu`](https://github.com/Cloudef/bemenu)
 
 ### Usage
 

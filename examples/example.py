@@ -88,6 +88,7 @@ def main() -> int:
         selected, keycode = select(
             items,
             prompt='Inventory> ',
+            lines=10,
         )
 
         if keycode in menu.keybind.keys:
