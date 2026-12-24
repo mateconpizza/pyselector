@@ -9,22 +9,84 @@
 
 </div>
 
-# PySelector
+# pyselector
 
-`pyselector` is a Python wrapper for the `rofi`, `dmenu`, `fzf` application,
-which provides a simple and efficient way to display a list of items for user
-selection.
+`pyselector` is a Python library for interactive item selection through external menu and launcher applications.
 
 ## Installation
 
-To install `pyselector`, you can use pip:
+**Using uv:**
 
-```sh
+```
+uv add pyselector
+```
+
+**Using pip:**
+
+```
 pip install pyselector
 ```
 
-## References
+### Requirements
 
-- [dmenu](https://tools.suckless.org/dmenu/)
-- [Rofi](https://github.com/davatorium/rofi)
-- [fzf](https://github.com/junegunn/fzf) _(WIP)_
+- **Runtime:** Python **≥ 3.11**
+- **Menu / Launcher** _(at least one supported application must be installed)_:
+  - [`fzf`](https://github.com/junegunn/fzf)
+  - [`Rofi`](https://github.com/davatorium/rofi)
+  - [`dmenu`](https://tools.suckless.org/dmenu/)
+
+### Usage
+
+See [examples](./examples/example.py) for a complete runnable script.
+
+<details>
+<summary><strong>Example</strong></summary>
+
+```py
+from dataclasses import dataclass
+
+from pyselector import Menu
+
+
+@dataclass
+class Item:
+    name: str
+    qty: int
+
+    def __str__(self) -> str:
+        return f'{self.name:<20} ({self.qty} available)'
+
+
+def main() -> int:
+    items = [
+        Item('Mechanical Keyboard', 12),
+        Item('Wireless Mouse', 8),
+        Item('USB-C Hub', 5),
+        Item('Monitor Stand', 3),
+        Item('Headphones', 7),
+    ]
+
+    menu = Menu.get('fzf')
+
+    selected, keycode = menu.select(
+        items,
+        prompt='Inventory> ',
+        lines=10,
+    )
+
+    if selected is None:
+        print('Selection cancelled')
+        return 1
+
+    print(f'Type:\t\t{type(selected)}')
+    print(f'Selected:\t{selected.name}')
+    print(f'Quantity:\t{selected.qty}')
+
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
+```
+
+</details>

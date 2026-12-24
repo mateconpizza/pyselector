@@ -142,6 +142,7 @@ required-imports = ["from __future__ import annotations"]
 ]
 "src/pyselector/colors.py" = ["PLC0415"]
 "src/pyselector/markup.py" = ["PLC0415"]
+"examples/example.py" = ["T201"]
 "tests/**/*" = [
   "S101",    # use of `assert` detected
   "A002",    # shadowing a Python builtin
