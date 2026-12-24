@@ -110,6 +110,9 @@ class Dmenu:
         if kwargs:
             for arg, value in kwargs.items():
                 log.debug("'%s=%s' not supported", arg, value)
+
+        self.keybind.clear()
+
         return args
 
     def input(self, prompt: str = constants.PROMPT, **kwargs) -> str | None:

@@ -234,4 +234,4 @@ class PangoSpan:
         if self.sub:
             body = f'<sub>{body}</sub>'
 
-        return f'<span {attrs}>{body}</span>' if attrs else body
+        return f'<span {attrs}>{body}</span>' if attrs else f'<span>{body}</span>'

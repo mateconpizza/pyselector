@@ -64,11 +64,11 @@ def test_ansi_unsupported_color(monkeypatch):
 
 
 def test_span_default():
-    assert str(PangoSpan('hello', markup=True)) == '<span>hello</span>'
+    assert str(PangoSpan('hello', mode=colors.ColorMode.PANGO)) == '<span>hello</span>'
 
 
 def test_span_with_single_attribute():
-    span = PangoSpan('hello', foreground='#008B8B', markup=True)
+    span = PangoSpan('hello', foreground='#008B8B', mode=colors.ColorMode.PANGO)
 
     assert str(span) == '<span foreground="#008B8B">hello</span>'
 
@@ -79,14 +79,14 @@ def test_span_with_multiple_attributes():
         font_style=PangoMarkup.FontStyle.ITALIC,
         font_weight=PangoMarkup.FontWeight.BOLD,
         underline=PangoMarkup.Underline.SINGLE,
-        markup=True,
+        mode=colors.ColorMode.PANGO,
     )
 
     assert str(span) == ('<span font_style="italic" font_weight="bold" underline="single">hello</span>')
 
 
 def test_span_with_subscript():
-    span = PangoSpan('H2O', sub=True, markup=True)
+    span = PangoSpan('H2O', sub=True, mode=colors.ColorMode.PANGO)
 
     assert str(span) == '<span><sub>H2O</sub></span>'
 
@@ -96,7 +96,7 @@ def test_span_without_markup():
         'hello',
         foreground='#008B8B',
         weight=PangoMarkup.Weight.BOLD,
-        markup=False,
+        mode=colors.ColorMode.NONE,
     )
 
     assert str(span) == 'hello'
@@ -107,7 +107,7 @@ def test_span_with_str_enum():
         'hello',
         style=PangoMarkup.FontStyle.ITALIC,
         weight=PangoMarkup.Weight.BOLD,
-        markup=True,
+        mode=colors.ColorMode.PANGO,
     )
 
     result = str(span)
@@ -122,8 +122,7 @@ def test_span_with_str_enum():
 def test_span_ansi_foreground(colores):
     span = PangoSpan(
         'hello',
-        markup=False,
-        ansi=True,
+        mode=colors.ColorMode.ANSI,
         foreground=ColorName.GREEN,
     )
 
@@ -133,8 +132,7 @@ def test_span_ansi_foreground(colores):
 def test_span_ansi_background(colores):
     span = PangoSpan(
         'hello',
-        markup=False,
-        ansi=True,
+        mode=colors.ColorMode.ANSI,
         background=ColorName.RED,
     )
 
@@ -144,8 +142,7 @@ def test_span_ansi_background(colores):
 def test_span_ansi_does_not_mutate_text(colores):
     span = PangoSpan(
         'hello',
-        markup=False,
-        ansi=True,
+        mode=colors.ColorMode.ANSI,
         foreground=ColorName.GREEN,
     )
 
@@ -154,18 +151,3 @@ def test_span_ansi_does_not_mutate_text(colores):
 
     assert first == second
     assert span.text == 'hello'
-
-
-# Validation
-
-
-def test_span_markup_and_ansi_are_mutually_exclusive(caplog):
-    span = PangoSpan('hello', markup=True, ansi=True)
-
-    with (
-        caplog.at_level(logging.ERROR, logger='pyselector.markup'),
-        pytest.raises(ValueError, match='mutually exclusive'),
-    ):
-        str(span)
-
-    assert 'markup and ansi are mutually exclusive' in caplog.text

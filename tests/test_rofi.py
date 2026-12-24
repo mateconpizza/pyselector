@@ -105,6 +105,7 @@ def test_build_args_defaults(rofi: Rofi) -> None:
         PROMPT,
         '-l',
         '10',
+        '-markup-rows',
         '-i',
         '-theme-str',
         'textbox { markup: false;}',

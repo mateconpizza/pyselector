@@ -118,6 +118,9 @@ class KeyManager:
         self.keys.clear()
         return keys
 
+    def clear(self) -> None:
+        self.unregister_all()
+
     def register(self, key: Keybind, exist_ok: bool = False) -> Keybind:
         """
         Args:

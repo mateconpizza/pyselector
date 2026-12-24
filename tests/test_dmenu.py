@@ -71,7 +71,7 @@ def test_build_args_unsupported_options(
     caplog: pytest.LogCaptureFixture,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(dmenu, 'keybind', SimpleNamespace(current=['ctrl-a']))
+    monkeypatch.setattr(dmenu, 'keybind', SimpleNamespace(current=['ctrl-a'], clear=lambda: None))
 
     with caplog.at_level(logging.DEBUG):
         args = dmenu._build_args(
