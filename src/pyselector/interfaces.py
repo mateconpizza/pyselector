@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from collections.abc import Sequence
 
+    from pyselector.colors import ColorMode
     from pyselector.key_manager import KeyManager
 
 T = TypeVar('T')
@@ -30,6 +31,7 @@ class MenuInterface(Protocol):
     name: str
     url: str
     keybind: KeyManager
+    color_mode: ColorMode
 
     @property
     def command(self) -> str:

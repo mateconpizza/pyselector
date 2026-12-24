@@ -9,10 +9,12 @@ from dataclasses import dataclass
 from dataclasses import fields
 from enum import Enum
 from enum import StrEnum
+from html import escape
 from typing import Any
 from typing import TypeAlias
 
 from pyselector import colors
+from pyselector.colors import ColorMode
 from pyselector.colors import ColorName
 
 log = logging.getLogger(__name__)
@@ -143,7 +145,11 @@ class PangoMarkup:
         IGNORABLES = 'ignorables'
 
 
-_NOT_PANGO = frozenset({'text', 'markup', 'ansi', 'sub'})
+_NOT_PANGO = frozenset({'text', 'mode', 'sub'})
+
+
+def _plain(self) -> str:
+    return escape(self.text)
 
 
 def _value(v: Any) -> str:
@@ -197,20 +203,16 @@ class PangoSpan:
     underline_color: str | None = None
     variant: str | None = None
     weight: PangoMarkup.Weight | None = None
-    markup: bool = False
-    ansi: bool = False
+    mode: ColorMode = ColorMode.NONE
 
     def __str__(self) -> str:
-        if self.markup and self.ansi:
-            err = 'markup and ansi are mutually exclusive'
-            log.error(err)
-            raise ValueError(err)
-
-        if self.ansi:
-            return self._ansi()
-        if self.markup:
-            return self._markup()
-        return self.text
+        match self.mode:
+            case ColorMode.PANGO:
+                return self._markup()
+            case ColorMode.ANSI:
+                return self._ansi()
+            case _:
+                return self.text
 
     def _ansi(self) -> str:
         text = self.text
@@ -222,9 +224,14 @@ class PangoSpan:
 
     def _markup(self) -> str:
         attrs = ' '.join(
-            f'{f.name}="{_value(v)}"'
+            f'{f.name}="{escape(_value(v), quote=True)}"'
             for f in fields(self)
             if f.name not in _NOT_PANGO and (v := getattr(self, f.name)) is not None
         )
-        body = f'<sub>{self.text}</sub>' if self.sub else self.text
-        return f'<span {attrs}>{body}</span>' if attrs else f'<span>{body}</span>'
+
+        body = escape(self.text)
+
+        if self.sub:
+            body = f'<sub>{body}</sub>'
+
+        return f'<span {attrs}>{body}</span>' if attrs else body
