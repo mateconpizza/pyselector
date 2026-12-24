@@ -9,6 +9,7 @@ from typing import TypeVar
 
 from pyselector import constants
 from pyselector import helpers
+from pyselector.colors import ColorMode
 from pyselector.interfaces import Arg
 from pyselector.key_manager import KeyManager
 from pyselector.menus._registry import register
@@ -93,6 +94,7 @@ class Rofi:
         self.keybind = KeyManager()
         self.keybind.code_count = ROFI_RETURN_CODE_START
         self._runner = runner if runner is not None else helpers.run
+        self.color_mode = ColorMode.PANGO
 
     @property
     def command(self) -> str:
@@ -156,8 +158,7 @@ class Rofi:
         if kwargs.get('theme'):
             args.extend(['-theme', kwargs.pop('theme')])
 
-        if kwargs.pop('markup', False):
-            args.append('-markup-rows')
+        args.append('-markup-rows')
 
         if kwargs.get('filter'):
             args.extend(['-filter', kwargs.pop('filter')])

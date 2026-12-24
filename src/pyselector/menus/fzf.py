@@ -14,6 +14,7 @@ from typing import TypeVar
 
 from pyselector import constants
 from pyselector import helpers
+from pyselector.colors import ColorMode
 from pyselector.constants import UserCancel
 from pyselector.interfaces import Arg
 from pyselector.key_manager import KeybindError
@@ -58,6 +59,7 @@ class Fzf:
         self.keybind = KeyManager()
         self.keybind.code_count = FZF_RETURN_CODE_START
         self._runner = runner if runner is not None else subprocess.run
+        self.color_mode = ColorMode.ANSI
 
     @property
     def command(self) -> str:

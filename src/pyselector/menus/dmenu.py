@@ -10,6 +10,7 @@ from typing import TypeVar
 
 from pyselector import constants
 from pyselector import helpers
+from pyselector.colors import ColorMode
 from pyselector.interfaces import Arg
 from pyselector.key_manager import KeyManager
 from pyselector.menus._registry import register
@@ -47,6 +48,7 @@ class Dmenu:
         self.url = HOMEPAGE_DMENU
         self.keybind = KeyManager()
         self._runner = runner if runner is not None else helpers.run
+        self.color_mode = ColorMode.NONE
 
     @property
     def command(self) -> str:
