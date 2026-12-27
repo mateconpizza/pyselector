@@ -13,7 +13,7 @@ license-files = ["LICENSE.txt"]
 authors = [{ name = "mateconpizza", email = "81921095+mateconpizza@users.noreply.github.com" }]
 requires-python = ">=3.11"
 dependencies = [
-    "pillow>=12.3.0",
+    "pillow>=13.0.0",
     "python-xlib>=0.33",
 ]
 
@@ -33,6 +33,30 @@ Source = "https://github.com/mateconpizza/pyselector"
 
 [tool.hatch.version]
 path = "src/pyselector/__init__.py"
+
+[tool.hatch.build.targets.sdist]
+exclude = [
+  "/.github",
+  "/.venv",
+  "/.pytest_cache",
+  "/.ruff_cache",
+  "/.coverage",
+  "/htmlcov",
+  "/node_modules",
+  "/dist",
+  "/build",
+  "/tests",
+  "uv.lock",
+  "/examples",
+  "/src/pyselector/menus/wip",
+  "cliff.toml",
+  "/.gitignore",
+  "/.pre-commit-config.yaml",
+  "/Makefile",
+  "publish.sh",
+  "*.pyc",
+  "__pycache__",
+]
 
 [tool.pytest.ini_options]
 pythonpath = "src"

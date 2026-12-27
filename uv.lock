@@ -283,7 +283,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "pillow", specifier = ">=12.3.0" },
+    { name = "pillow", specifier = ">=13.0.0" },
     { name = "python-xlib", specifier = ">=0.33" },
 ]
 
