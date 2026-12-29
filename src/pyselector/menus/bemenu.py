@@ -57,6 +57,7 @@ class Bemenu(dmenu.Dmenu):
     def __init__(self, runner: Callable[..., Any] | None = None) -> None:
         super().__init__(runner)
         self.name = 'bemenu'
+        self.command = 'bemenu'
         self.url = HOMEPAGE_BEMENU
 
     def _build_args(

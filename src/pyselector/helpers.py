@@ -7,6 +7,7 @@ import shutil
 import subprocess
 from typing import TYPE_CHECKING
 from typing import Any
+from typing import Protocol
 from typing import TypeVar
 
 if TYPE_CHECKING:
@@ -20,10 +21,16 @@ logger = logging.getLogger(__name__)
 T = TypeVar('T')
 
 
-def check_command(name: str, reference: str) -> str:
-    command = shutil.which(name)
+class Menu(Protocol):
+    name: str
+    url: str
+    command: str
+
+
+def check_command(m: Menu) -> str:
+    command = shutil.which(m.name)
     if not command:
-        msg = f"command '{name}' not found in $PATH ({reference})"
+        msg = f'Executable for menu {m.name!r} not found in $PATH: {m.command!r} - ({m.url})'
         raise ExecutableNotFoundError(msg)
     return command
 

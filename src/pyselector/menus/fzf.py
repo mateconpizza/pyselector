@@ -55,15 +55,12 @@ class FzfError(Exception):
 class Fzf:
     def __init__(self, runner: ProcessRunner | None = None) -> None:
         self.name = 'fzf'
+        self.command = 'fzf'
         self.url = HOMEPAGE_FZF
         self.keybind = KeyManager()
         self.keybind.code_count = FZF_RETURN_CODE_START
         self._runner = runner if runner is not None else subprocess.run
         self.color_mode = ColorMode.ANSI
-
-    @property
-    def command(self) -> str:
-        return helpers.check_command(self.name, self.url)
 
     def _build_mesg(self, kwargs) -> list[str]:
         header: list[str] = []

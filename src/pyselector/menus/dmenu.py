@@ -45,14 +45,11 @@ SUPPORTED_ARGS: dict[str, Arg] = {
 class Dmenu:
     def __init__(self, runner: Callable[..., Any] | None = None) -> None:
         self.name = 'dmenu'
+        self.command = 'dmenu'
         self.url = HOMEPAGE_DMENU
         self.keybind = KeyManager()
         self._runner = runner if runner is not None else helpers.run
         self.color_mode = ColorMode.NONE
-
-    @property
-    def command(self) -> str:
-        return helpers.check_command(self.name, self.url)
 
     def _build_fonts_and_ui(self, kwargs: dict[str, Any]) -> list[str]:
         fonts_and_ui: list[str] = []

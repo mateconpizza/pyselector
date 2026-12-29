@@ -90,15 +90,12 @@ class Rofi:
 
     def __init__(self, runner: Callable[..., PromptReturn] | None = None) -> None:
         self.name = 'rofi'
+        self.command = 'rofi'
         self.url = HOMEPAGE_ROFI
         self.keybind = KeyManager()
         self.keybind.code_count = ROFI_RETURN_CODE_START
         self._runner = runner if runner is not None else helpers.run
         self.color_mode = ColorMode.PANGO
-
-    @property
-    def command(self) -> str:
-        return helpers.check_command(self.name, self.url)
 
     def _build_dimensions(self, kwargs) -> list[str]:
         dimensions: list[str] = []

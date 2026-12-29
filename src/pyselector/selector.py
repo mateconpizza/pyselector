@@ -5,6 +5,8 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
+from pyselector import helpers
+
 if TYPE_CHECKING:
     from pyselector.interfaces import MenuInterface
 
@@ -27,9 +29,17 @@ class Menu:
     @staticmethod
     def get(name: str) -> MenuInterface:
         try:
-            menu = REGISTERED_MENUS[name]
+            menu_cls = REGISTERED_MENUS[name]
         except KeyError as e:
             err_msg = f'Unknown menu: {name!r}'
             logger.error(err_msg)
             raise ValueError(err_msg) from e
-        return menu()
+
+        menu = menu_cls()
+        Menu.validate(menu)
+        return menu
+
+    @staticmethod
+    def validate(menu: MenuInterface) -> None:
+        """Raises ExecutableNotFoundError if the menu's binary isn't in $PATH."""
+        helpers.check_command(menu)

@@ -29,13 +29,10 @@ class Arg:
 
 class MenuInterface(Protocol):
     name: str
+    command: str
     url: str
     keybind: KeyManager
     color_mode: ColorMode
-
-    @property
-    def command(self) -> str:
-        """Returns the command to execute for the menu."""
 
     def select(
         self,
